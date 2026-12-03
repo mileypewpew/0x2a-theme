@@ -6,6 +6,8 @@
  * skjermen og skjult fane tegnes ikke. disconnectedCallback rydder opp.
  */
 
+import { assessCapability, CAPABILITY, pixelRatioCap } from "./capability.js";
+import { createRig, updateRig } from "./scene-rig.js";
 import {
   parseWeatherPayload,
   payloadFromFields,
@@ -319,6 +321,84 @@ const SCENE_SVG = `<svg class="wim-svg" viewBox="0 0 320 200" preserveAspectRati
   </g>
 </svg>`;
 
+const session = {
+  downgraded: false,
+  score: 0,
+  hardStop: null,
+  first3dAt: 0,
+  frameTimes: [],
+};
+
+function glMode(mode) {
+  return mode === "shader" || mode === "3d" || mode === "webgl";
+}
+
+function pageScene() {
+  try {
+    const value = new URLSearchParams(window.location.search).get("scene");
+    if (value === "3d" || value === "shader" || value === "svg") return value;
+  } catch {
+    /* ingen location i noen tester */
+  }
+  return null;
+}
+
+function forcedScene(el) {
+  const attr = el?.getAttribute("render-mode");
+  if (attr === "3d" || attr === "shader" || attr === "svg") return attr;
+  return pageScene();
+}
+
+function connectionInfo() {
+  const conn = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
+  return {
+    saveData: Boolean(conn?.saveData),
+    effectiveType: typeof conn?.effectiveType === "string" ? conn.effectiveType : "",
+  };
+}
+
+function readRendererString() {
+  try {
+    const canvas = document.createElement("canvas");
+    const gl = canvas.getContext("webgl2", { failIfMajorPerformanceCaveat: false });
+    if (!gl) return "";
+    const ext = gl.getExtension("WEBGL_debug_renderer_info");
+    const value = ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : "";
+    gl.getExtension("WEBGL_lose_context")?.loseContext();
+    return typeof value === "string" ? value : "";
+  } catch {
+    return "";
+  }
+}
+
+function caveatBlocksWebGL2() {
+  try {
+    const canvas = document.createElement("canvas");
+    const gl = canvas.getContext("webgl2", { failIfMajorPerformanceCaveat: true });
+    const ok = Boolean(gl);
+    gl?.getExtension("WEBGL_lose_context")?.loseContext();
+    return !ok;
+  } catch {
+    return true;
+  }
+}
+
+let webgl2Ok = null;
+let autoVerdict = null;
+
+function detectWebGL2() {
+  if (webgl2Ok != null) return webgl2Ok;
+  try {
+    const canvas = document.createElement("canvas");
+    const gl = canvas.getContext("webgl2", { failIfMajorPerformanceCaveat: false });
+    webgl2Ok = Boolean(gl);
+    gl?.getExtension("WEBGL_lose_context")?.loseContext();
+  } catch {
+    webgl2Ok = false;
+  }
+  return webgl2Ok;
+}
+
 const debug = {
   revision: "",
   threeLoads: 0,
@@ -333,6 +413,12 @@ const debug = {
   jsTimes: [],
   gpuTimes: [],
   gpuTimer: false,
+  tier: "",
+  score: 0,
+  hardStop: null,
+  downgraded: false,
+  fps: null,
+  sun: false,
   gpuZero: 0,
   gpuDisjoint: 0,
   buffer: [0, 0],
@@ -344,6 +430,9 @@ const motionMedia = window.matchMedia("(prefers-reduced-motion: reduce)");
 
 let threePromise = null;
 let renderer = null;
+let sharedRig = null;
+let linearSpace = "";
+let srgbSpace = "";
 let material = null;
 let geometry = null;
 let threeScene = null;
@@ -408,8 +497,8 @@ function syncCounts() {
   let webglCards = 0;
   let visible = 0;
   for (const rec of records.values()) {
-    if (rec.mode === "webgl") webglCards += 1;
-    if (rec.mode === "webgl" && rec.visible) visible += 1;
+    if (glMode(rec.mode)) webglCards += 1;
+    if (glMode(rec.mode) && rec.visible) visible += 1;
   }
   debug.cards = records.size;
   debug.webglCards = webglCards;
@@ -446,7 +535,7 @@ function stopLoop() {
 function kick() {
   if (raf || document.hidden) return;
   for (const rec of records.values()) {
-    if (rec.mode === "webgl" && (rec.visible || rec.dirty)) {
+    if (glMode(rec.mode) && (rec.visible || rec.dirty)) {
       raf = requestAnimationFrame(loop);
       return;
     }
@@ -482,10 +571,46 @@ function pollGpu() {
   gpuPending.push(...left);
 }
 
+function wantedDpr(cssWidth) {
+  const raw = window.devicePixelRatio || 1;
+  return Math.min(raw, pixelRatioCap(session.score, cssWidth), CAPABILITY.maxDpr);
+}
+
+function note3dFrame(now, dt) {
+  if (session.downgraded) return;
+  if (!session.first3dAt) session.first3dAt = now;
+  if (now - session.first3dAt < CAPABILITY.warmupMs) return;
+  if (!(dt > 0 && dt < 250)) return;
+  session.frameTimes.push({ t: now, dt });
+  const cutoff = now - CAPABILITY.windowMs;
+  session.frameTimes = session.frameTimes.filter((sample) => sample.t >= cutoff);
+  if (session.frameTimes.length < 2) return;
+  const span = session.frameTimes.at(-1).t - session.frameTimes[0].t;
+  if (span < CAPABILITY.windowMs - 80) return;
+  const avg = session.frameTimes.reduce((sum, sample) => sum + sample.dt, 0) / session.frameTimes.length;
+  debug.fps = 1000 / avg;
+  if (debug.fps < CAPABILITY.minFps) downgradeToShader();
+}
+
+function downgradeToShader() {
+  if (session.downgraded) return;
+  session.downgraded = true;
+  debug.downgraded = true;
+  debug.tier = "shader";
+  sharedRig?.dispose();
+  sharedRig = null;
+  for (const rec of records.values()) {
+    if (rec.mode === "3d") {
+      rec.mode = "shader";
+      rec.el.dataset.scene = "shader";
+    }
+  }
+}
+
 function paint(rec, now) {
-  if (!renderer || !material || rec.mode !== "webgl" || !rec.canvas || !rec.model) return false;
+  if (!renderer || !material || !glMode(rec.mode) || !rec.canvas || !rec.model) return false;
   const rect = rec.link.getBoundingClientRect();
-  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  const dpr = wantedDpr(rect.width);
   debug.dpr = dpr;
   const w = Math.max(0, Math.round(rect.width * dpr / 4) * 4);
   const h = Math.max(0, Math.round(rect.height * dpr / 4) * 4);
@@ -516,7 +641,28 @@ function paint(rec, now) {
     query = gpuGl.createQuery();
     gpuGl.beginQuery(gpuExt.TIME_ELAPSED_EXT, query);
   }
+  renderer.outputColorSpace = linearSpace;
+  renderer.autoClear = true;
   renderer.render(threeScene, camera);
+  if (rec.mode === "3d" && sharedRig) {
+    const rig = sharedRig;
+    rig.camera.aspect = w / Math.max(h, 1);
+    rig.camera.updateProjectionMatrix();
+    updateRig(rig, {
+      time: now * 0.001,
+      precip: view.precip,
+      level: view.precipLevel,
+      sun: rec.model.sun,
+      night: view.period === "night",
+      fog: view.fog,
+    });
+    debug.sun = Boolean(rec.model.sun);
+    renderer.outputColorSpace = srgbSpace;
+    renderer.autoClear = false;
+    renderer.clearDepth();
+    renderer.render(rig.scene, rig.camera);
+    if (!session.first3dAt) markOnce("wim-weather-3d");
+  }
   if (query) {
     gpuGl.endQuery(gpuExt.TIME_ELAPSED_EXT);
     gpuPending.push(query);
@@ -544,12 +690,14 @@ function loop(now) {
   let painted = 0;
   let visible = 0;
   for (const rec of records.values()) {
-    if (rec.mode !== "webgl") continue;
+    if (!glMode(rec.mode)) continue;
     if (rec.visible) visible += 1;
+    const drew3d = rec.mode === "3d" && rec.visible;
     if (rec.visible || rec.dirty) {
       if (paint(rec, now)) {
         painted += 1;
         rec.dirty = false;
+        if (drew3d) note3dFrame(now, dt);
       }
     }
   }
@@ -582,6 +730,8 @@ function unbindVisibility() {
 
 function disposeRenderer() {
   stopLoop();
+  sharedRig?.dispose();
+  sharedRig = null;
   if (gpuGl) {
     for (const query of gpuPending) gpuGl.deleteQuery(query);
   }
@@ -615,7 +765,7 @@ function ensureRenderer(THREE) {
     renderer = new THREE.WebGLRenderer({
       alpha: false,
       antialias: false,
-      depth: false,
+      depth: true,
       stencil: false,
       powerPreference: "low-power",
       preserveDrawingBuffer: true,
@@ -625,7 +775,9 @@ function ensureRenderer(THREE) {
     webglOk = false;
     return false;
   }
-  renderer.outputColorSpace = THREE.LinearSRGBColorSpace;
+    linearSpace = THREE.LinearSRGBColorSpace;
+    srgbSpace = THREE.SRGBColorSpace;
+    renderer.outputColorSpace = linearSpace;
   renderer.toneMapping = THREE.NoToneMapping;
   renderer.setPixelRatio(1);
   renderer.setClearColor(0x000000, 1);
@@ -635,9 +787,20 @@ function ensureRenderer(THREE) {
   debug.gpuTimer = Boolean(gpuExt);
   renderer.domElement.addEventListener("webglcontextlost", (event) => {
     event.preventDefault();
-    webglOk = false;
-    for (const rec of records.values()) setMode(rec, "svg");
+    session.downgraded = true;
+    debug.downgraded = true;
+    debug.tier = "shader";
+    for (const rec of records.values()) {
+      if (rec.mode === "3d") {
+        rec.mode = "shader";
+        rec.el.dataset.scene = "shader";
+      }
+    }
     disposeRenderer();
+    for (const rec of records.values()) {
+      if (rec.mode === "shader") rec.dirty = true;
+    }
+    kick();
   });
   geometry = new THREE.PlaneGeometry(2, 2);
   material = new THREE.ShaderMaterial({
@@ -684,23 +847,73 @@ function ensureIo() {
   return io;
 }
 
+function pageTier() {
+  const modes = [...records.values()].map((item) => item.mode);
+  if (modes.includes("3d")) return "3d";
+  if (modes.includes("shader") || modes.includes("webgl")) return "shader";
+  if (modes.includes("pending")) return "pending";
+  if (modes.includes("svg")) return "svg";
+  return "off";
+}
+
 function setMode(rec, mode) {
+  const keepCanvas = glMode(mode) && glMode(rec.mode) && rec.canvas?.isConnected;
   rec.mode = mode;
   rec.el.dataset.scene = mode;
-  if (mode !== "webgl") {
+  debug.tier = pageTier();
+  if (!glMode(mode)) {
     rec.link.classList.remove("is-webgl");
-    rec.canvas?.remove();
-    rec.canvas = null;
-    rec.ctx = null;
+    if (!keepCanvas) {
+      rec.canvas?.remove();
+      rec.canvas = null;
+      rec.ctx = null;
+    }
     io?.unobserve(rec.el);
     rec.ro?.disconnect();
     rec.ro = null;
     rec.visible = false;
-    if (![...records.values()].some((item) => item.mode === "webgl" || item.mode === "pending")) {
+    if (![...records.values()].some((item) => glMode(item.mode) || item.mode === "pending")) {
       disposeRenderer();
     }
   }
   syncCounts();
+}
+
+function chooseTier(el) {
+  const forced = forcedScene(el);
+  if (!motionAllowed() || forced === "svg") return "svg";
+  if (!detectWebGL()) return "svg";
+  if (forced === "shader" || session.downgraded) return "shader";
+  if (!detectWebGL2()) return "shader";
+  const net = connectionInfo();
+  if (net.saveData || net.effectiveType === "2g" || net.effectiveType === "slow-2g") {
+    session.hardStop = net.saveData ? "save-data" : "network";
+    debug.hardStop = session.hardStop;
+    return "shader";
+  }
+  if (forced === "3d") {
+    session.score = Math.max(session.score, CAPABILITY.minScore);
+    debug.score = session.score;
+    debug.hardStop = null;
+    return "3d";
+  }
+  if (!autoVerdict) {
+    autoVerdict = assessCapability({
+      webgl2: true,
+      caveat: caveatBlocksWebGL2(),
+      saveData: false,
+      effectiveType: net.effectiveType,
+      deviceMemory: navigator.deviceMemory,
+      hardwareConcurrency: navigator.hardwareConcurrency,
+      renderer: readRendererString(),
+    });
+  }
+  const verdict = autoVerdict;
+  session.score = verdict.score;
+  session.hardStop = verdict.hardStop;
+  debug.score = verdict.score;
+  debug.hardStop = verdict.hardStop;
+  return verdict.allow3d ? "3d" : "shader";
 }
 
 function ensureLink(el) {
@@ -830,8 +1043,13 @@ function showFallback(rec) {
   setMode(rec, "off");
 }
 
-async function enableWebgl(rec) {
-  if (rec.mode === "webgl" && rec.canvas?.isConnected) {
+async function enableGraphics(rec) {
+  const tier = chooseTier(rec.el);
+  if (tier === "svg") {
+    setMode(rec, "svg");
+    return;
+  }
+  if (glMode(rec.mode) && rec.canvas?.isConnected && rec.mode === tier) {
     rec.dirty = true;
     kick();
     return;
@@ -839,6 +1057,7 @@ async function enableWebgl(rec) {
   if (rec.enabling) return;
   rec.mode = "pending";
   rec.el.dataset.scene = "pending";
+  const started = performance.now();
   rec.enabling = (async () => {
     let THREE;
     try {
@@ -847,22 +1066,40 @@ async function enableWebgl(rec) {
       setMode(rec, "svg");
       return;
     }
-    if (!rec.el.isConnected || !motionAllowed() || !detectWebGL()) {
+    if (!rec.el.isConnected) return;
+    const next = chooseTier(rec.el);
+    if (next === "svg" || !detectWebGL()) {
       setMode(rec, "svg");
       return;
     }
+    if (performance.now() - started > CAPABILITY.loadTimeoutMs && next === "3d") {
+      session.hardStop = "timeout";
+      debug.hardStop = "timeout";
+    }
+    const use3d = next === "3d" && debug.hardStop !== "timeout" && !session.downgraded;
     if (!ensureRenderer(THREE)) {
       setMode(rec, "svg");
       return;
     }
-    const scene = ensureScene(rec.link);
-    const canvas = document.createElement("canvas");
-    canvas.setAttribute("aria-hidden", "true");
-    scene.append(canvas);
-    rec.canvas = canvas;
-    rec.ctx = canvas.getContext("2d", { alpha: false });
-    rec.mode = "webgl";
-    rec.el.dataset.scene = "webgl";
+    if (use3d && !sharedRig) {
+      try {
+        sharedRig = createRig(THREE);
+      } catch {
+        sharedRig = null;
+      }
+    }
+    const mode = use3d && sharedRig ? "3d" : "shader";
+    if (!rec.canvas?.isConnected) {
+      const scene = ensureScene(rec.link);
+      const canvas = document.createElement("canvas");
+      canvas.setAttribute("aria-hidden", "true");
+      scene.append(canvas);
+      rec.canvas = canvas;
+      rec.ctx = canvas.getContext("2d", { alpha: false });
+    }
+    rec.mode = mode;
+    rec.el.dataset.scene = mode;
+    debug.tier = mode;
     rec.link.classList.add("is-webgl");
     rec.dirty = true;
     rec.ro?.disconnect();
@@ -886,8 +1123,8 @@ function syncGraphics(rec) {
     return;
   }
   ensureScene(rec.link);
-  if (motionAllowed() && detectWebGL()) enableWebgl(rec);
-  else setMode(rec, "svg");
+  if (!motionAllowed() || !detectWebGL() || forcedScene(rec.el) === "svg") setMode(rec, "svg");
+  else enableGraphics(rec);
 }
 
 function fieldsFromElement(el) {
@@ -899,12 +1136,14 @@ function fieldsFromElement(el) {
     temp,
     isNight: el.getAttribute("is-night"),
     updated: el.getAttribute("updated"),
+    sunAzimuth: el.getAttribute("sun-azimuth"),
+    sunElevation: el.getAttribute("sun-elevation"),
   });
 }
 
 class WimWeatherCard extends HTMLElement {
   static get observedAttributes() {
-    return ["symbol-code", "temp", "is-night", "updated", "src"];
+    return ["symbol-code", "temp", "is-night", "updated", "src", "sun-azimuth", "sun-elevation", "render-mode"];
   }
 
   connectedCallback() {
@@ -932,7 +1171,7 @@ class WimWeatherCard extends HTMLElement {
     io?.unobserve(this);
     rec.ro?.disconnect();
     records.delete(this);
-    if (![...records.values()].some((item) => item.mode === "webgl" || item.mode === "pending")) {
+    if (![...records.values()].some((item) => glMode(item.mode) || item.mode === "pending")) {
       disposeRenderer();
     }
     if (records.size === 0) {

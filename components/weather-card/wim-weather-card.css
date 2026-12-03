@@ -127,7 +127,9 @@ wim-weather-card {
   z-index: 1;
 }
 
-wim-weather-card[data-painted="1"][data-scene="webgl"] .wim-svg {
+wim-weather-card[data-painted="1"][data-scene="webgl"] .wim-svg,
+wim-weather-card[data-painted="1"][data-scene="shader"] .wim-svg,
+wim-weather-card[data-painted="1"][data-scene="3d"] .wim-svg {
   display: none;
 }
 
