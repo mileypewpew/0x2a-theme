@@ -1,0 +1,294 @@
+/* Værkort. Mål, radius, fokus og skrift kommer fra 0x2a-theme (.card).
+   Scenen har eget lys, så tekstfargene er heksverdiene fra Skumring
+   for den luminansen, ikke var(--text) som følger sidetemaet.
+   Dag: --text #191a2e og --muted #575a72 på scrim #e8e6f4.
+   Natt og skumring: --text #e8e9f3 og --muted #a4a8c0. */
+
+wim-weather-card,
+.card.wim-card {
+  box-sizing: border-box;
+}
+
+wim-weather-card {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  width: 100%;
+  min-width: 0;
+}
+
+.card.wim-card {
+  --temp-hue: 210;
+  --temp-mix: 0;
+  --scene-text: #191a2e;
+  --scene-muted: #575a72;
+  --scene-scrim: #e8e6f4;
+  --sun-core: #f7d56c;
+  --sun-ray: #edc14a;
+  --sun-glow: rgb(247 213 108 / 0.5);
+  --moon-fill: #eef0ff;
+  --star: #f5f6ff;
+  --cloud-fill: #fbfafe;
+  --cloud-edge: rgb(72 68 130 / 0.28);
+  --drop: #3a4a88;
+  --flake: #ffffff;
+  --fog-fill: rgb(236 238 248 / 0.75);
+  --bolt: #f6e27a;
+  --scene-bg:
+    linear-gradient(
+      165deg,
+      color-mix(in srgb, hsl(var(--temp-hue) 72% 68%) calc(var(--temp-mix) * 52%), #d9d7ee) 0%,
+      color-mix(in srgb, hsl(var(--temp-hue) 58% 80%) calc(var(--temp-mix) * 40%), #eceaf6) 100%
+    );
+  overflow: hidden;
+  isolation: isolate;
+  background: var(--scene-bg);
+  color: var(--scene-text);
+}
+
+.card.wim-card[data-period="twilight"] {
+  --scene-text: #e8e9f3;
+  --scene-muted: #a4a8c0;
+  --scene-scrim: #2a2540;
+  --cloud-fill: #4a4668;
+  --cloud-edge: rgb(20 16 40 / 0.28);
+  --drop: #c5d0ff;
+  --fog-fill: rgb(200 200 230 / 0.38);
+  --scene-bg:
+    linear-gradient(
+      165deg,
+      color-mix(in srgb, hsl(var(--temp-hue) 50% 32%) calc(var(--temp-mix) * 40%), #3d3558) 0%,
+      color-mix(in srgb, hsl(var(--temp-hue) 40% 22%) calc(var(--temp-mix) * 30%), #2a243c) 100%
+    );
+}
+
+.card.wim-card[data-period="night"] {
+  --scene-text: #e8e9f3;
+  --scene-muted: #a4a8c0;
+  --scene-scrim: #161422;
+  --cloud-fill: #3a3f5c;
+  --cloud-edge: rgb(8 10 24 / 0.35);
+  --drop: #b9c6ff;
+  --fog-fill: rgb(180 190 220 / 0.32);
+  --scene-bg:
+    linear-gradient(
+      165deg,
+      color-mix(in srgb, hsl(var(--temp-hue) 55% 22%) calc(var(--temp-mix) * 55%), #1a1c2c) 0%,
+      color-mix(in srgb, hsl(var(--temp-hue) 45% 12%) calc(var(--temp-mix) * 40%), #12131c) 100%
+    );
+}
+
+.card.wim-card:hover {
+  background: var(--scene-bg);
+  color: var(--scene-text);
+  transform: translateY(-2px);
+  box-shadow: 0 0 0 1px var(--accent), var(--shadow-lift);
+}
+
+.card.wim-card:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 3px;
+}
+
+.card.wim-card::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  background: linear-gradient(
+    90deg,
+    var(--scene-scrim) 0%,
+    var(--scene-scrim) 34%,
+    color-mix(in srgb, var(--scene-scrim) 90%, transparent) 58%,
+    transparent 86%
+  );
+}
+
+.wim-scene {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+  border-radius: inherit;
+}
+
+.wim-scene canvas,
+.wim-svg {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.wim-scene canvas {
+  z-index: 1;
+}
+
+wim-weather-card[data-painted="1"][data-scene="webgl"] .wim-svg {
+  display: none;
+}
+
+.wim-copy {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  width: min(100%, 17.5rem);
+  max-width: 78%;
+}
+
+.wim-card h3,
+.wim-card .wim-temp {
+  color: var(--scene-text);
+}
+
+.wim-temp {
+  font-size: clamp(1.75rem, 4vw, 2.25rem);
+  font-weight: 560;
+  letter-spacing: -0.04em;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+.wim-card .summary,
+.wim-card .url,
+.wim-meta {
+  color: var(--scene-muted);
+}
+
+.wim-meta {
+  margin: 0;
+  font-size: 0.75rem;
+  line-height: 1.35;
+}
+
+.wim-card[data-status="stale"] .wim-meta {
+  font-style: italic;
+}
+
+/* SVG-fallback. Samme data-attributter som scenen. */
+
+.wim-svg .sun-glow { fill: var(--sun-glow); }
+.wim-svg .sun-disc { fill: var(--sun-core); }
+.wim-svg .sun-rays line {
+  stroke: var(--sun-ray);
+  stroke-width: 3;
+  stroke-linecap: round;
+}
+.wim-svg .sun-rays {
+  transform-origin: 0 0;
+  animation: wim-spin 80s linear infinite;
+}
+.wim-svg .moon-disc { fill: var(--moon-fill); }
+.wim-svg .moon-glow { fill: rgb(238 240 255 / 0.22); }
+.wim-svg .star { fill: var(--star); }
+.wim-svg .star { animation: wim-twinkle 3.2s ease-in-out infinite alternate; }
+.wim-svg .cloud {
+  fill: var(--cloud-fill);
+  stroke: var(--cloud-edge);
+  stroke-width: 1.2;
+}
+.wim-svg .cloud-a { animation: wim-drift 48s ease-in-out infinite alternate; }
+.wim-svg .cloud-b { animation: wim-drift 62s ease-in-out infinite alternate-reverse; }
+.wim-svg .cloud-c { animation: wim-drift 74s ease-in-out infinite alternate; }
+.wim-svg .fog-band { fill: var(--fog-fill); }
+.wim-svg .drop {
+  stroke: var(--drop);
+  stroke-width: 2;
+  stroke-linecap: round;
+  animation: wim-fall 1.05s linear infinite;
+}
+.wim-svg .drops-light .drop { animation-duration: 1.35s; }
+.wim-svg .drops-heavy .drop { animation-duration: 0.72s; }
+.wim-svg .flake {
+  fill: var(--flake);
+  animation: wim-flake 4.2s linear infinite;
+}
+.wim-svg .flakes-light .flake { animation-duration: 5.4s; }
+.wim-svg .flakes-heavy .flake { animation-duration: 3.1s; }
+.wim-svg .bolt {
+  fill: var(--bolt);
+  animation: wim-flash 4.8s ease-in-out infinite;
+}
+
+.wim-card[data-period="day"] .night-only,
+.wim-card[data-period="twilight"] .night-only { display: none; }
+.wim-card[data-period="night"] .day-only { display: none; }
+
+.wim-card[data-cloudiness="0"] .cloud { display: none; }
+.wim-card[data-cloudiness="1"] .cloud-b,
+.wim-card[data-cloudiness="1"] .cloud-c { display: none; }
+.wim-card[data-cloudiness="2"] .cloud-c { display: none; }
+.wim-card[data-cloudiness="3"] .sun { opacity: 0.12; }
+.wim-card[data-cloudiness="3"] .stars { opacity: 0.25; }
+.wim-card[data-cloudiness="2"] .stars { opacity: 0.55; }
+.wim-card[data-cloudiness="3"] .moon { opacity: 0.45; }
+
+.wim-card[data-precip="none"] .precip-rain,
+.wim-card[data-precip="none"] .precip-snow { display: none; }
+.wim-card[data-precip="rain"] .precip-snow { display: none; }
+.wim-card[data-precip="snow"] .precip-rain { display: none; }
+.wim-card[data-precip="sleet"] .precip-rain,
+.wim-card[data-precip="sleet"] .precip-snow { opacity: 0.8; }
+
+.wim-card[data-level="0"] .precip-rain,
+.wim-card[data-level="0"] .precip-snow { display: none; }
+.wim-card[data-level="1"] .drops-mod,
+.wim-card[data-level="1"] .drops-heavy,
+.wim-card[data-level="1"] .flakes-mod,
+.wim-card[data-level="1"] .flakes-heavy { display: none; }
+.wim-card[data-level="2"] .drops-heavy,
+.wim-card[data-level="2"] .flakes-heavy { display: none; }
+
+.wim-card:not([data-fog="true"]) .fog { display: none; }
+.wim-card:not([data-thunder="true"]) .thunder { display: none; }
+.wim-card[data-fog="true"] .sun { opacity: 0.35; }
+
+@keyframes wim-spin {
+  to { transform: rotate(360deg); }
+}
+@keyframes wim-drift {
+  from { transform: translateX(-10px); }
+  to { transform: translateX(14px); }
+}
+@keyframes wim-twinkle {
+  from { opacity: 0.35; }
+  to { opacity: 1; }
+}
+/* Positiv translateY er nedover i SVG. Dråper og fnugg starter over seg selv og faller ned. */
+@keyframes wim-fall {
+  from { transform: translateY(-16px); opacity: 0; }
+  14% { opacity: 0.85; }
+  to { transform: translateY(210px); opacity: 0.15; }
+}
+@keyframes wim-flake {
+  from { transform: translate(0, -12px); opacity: 0; }
+  12% { opacity: 0.95; }
+  to { transform: translate(8px, 200px); opacity: 0.2; }
+}
+@keyframes wim-flash {
+  0%, 86%, 100% { opacity: 0.75; }
+  89% { opacity: 1; }
+  91% { opacity: 0.25; }
+  94% { opacity: 0.95; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .card.wim-card:hover {
+    transform: none;
+  }
+
+  .wim-svg .sun-rays,
+  .wim-svg .star,
+  .wim-svg .cloud,
+  .wim-svg .drop,
+  .wim-svg .flake,
+  .wim-svg .bolt {
+    animation: none;
+  }
+}

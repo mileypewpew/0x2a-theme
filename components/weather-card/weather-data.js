@@ -1,0 +1,217 @@
+/**
+ * Ren datamodul for værkortet. Ingen DOM, ingen nettverk.
+ * symbol_code følger MET. is_night er sannheten for dag og natt
+ * når feltet er en bool. Suffikset brukes ellers, og til skumring.
+ */
+
+export const STALE_AFTER_MS = 90 * 60 * 1000;
+
+const TIME_SUFFIX = /_(day|night|polartwilight)$/;
+
+const VISUAL_NB = {
+  sun: "Klart",
+  moon: "Klart",
+  "fair-day": "Lettskyet",
+  "fair-night": "Lettskyet",
+  "partly-cloudy-day": "Delvis skyet",
+  "partly-cloudy-night": "Delvis skyet",
+  cloudy: "Skyet",
+  fog: "Tåke",
+  "light-rain": "Lett regn",
+  rain: "Regn",
+  "heavy-rain": "Kraftig regn",
+  sleet: "Sludd",
+  "light-snow": "Lett snø",
+  snow: "Snø",
+  "heavy-snow": "Kraftig snø",
+  thunder: "Torden",
+};
+
+function precipLevelFromPrefix(core) {
+  if (core.startsWith("light")) return 1;
+  if (core.startsWith("heavy")) return 3;
+  return 2;
+}
+
+function pickVisual(period, cloudiness, precip, precipLevel, thunder, fog) {
+  if (fog && precip === "none") return "fog";
+  if (precip === "rain") return { 1: "light-rain", 3: "heavy-rain" }[precipLevel] || "rain";
+  if (precip === "snow") return { 1: "light-snow", 3: "heavy-snow" }[precipLevel] || "snow";
+  if (precip === "sleet") return "sleet";
+  if (thunder) return "thunder";
+  if (period === "night") return { 0: "moon", 1: "fair-night", 2: "partly-cloudy-night" }[cloudiness] || "cloudy";
+  return { 0: "sun", 1: "fair-day", 2: "partly-cloudy-day" }[cloudiness] || "cloudy";
+}
+
+/**
+ * @param {string} symbolCode
+ * @param {boolean | undefined} isNight sann når API-et sier natt
+ */
+export function mapSymbolCode(symbolCode, isNight) {
+  const raw = String(symbolCode || "").trim().toLowerCase();
+  let suffixPeriod = "day";
+  let base = raw;
+  const match = raw.match(TIME_SUFFIX);
+  if (match) {
+    suffixPeriod = match[1] === "night" ? "night" : match[1] === "polartwilight" ? "twilight" : "day";
+    base = raw.slice(0, -match[0].length);
+  }
+  const period =
+    typeof isNight === "boolean"
+      ? isNight
+        ? "night"
+        : suffixPeriod === "twilight"
+          ? "twilight"
+          : "day"
+      : suffixPeriod;
+
+  const thunder = /andthunder$/.test(base);
+  const stem = base.replace(/andthunder$/, "");
+  const shower = /showers$/.test(stem);
+  const core = stem.replace(/showers$/, "");
+
+  let fog = false;
+  let precip = "none";
+  let precipLevel = 0;
+  let cloudiness = 3;
+
+  if (core === "clearsky") cloudiness = 0;
+  else if (core === "fair") cloudiness = 1;
+  else if (core === "partlycloudy") cloudiness = 2;
+  else if (core === "cloudy") cloudiness = 3;
+  else if (core === "fog") {
+    fog = true;
+    cloudiness = 2;
+  } else if (core.includes("sleet")) {
+    precip = "sleet";
+    precipLevel = precipLevelFromPrefix(core);
+    cloudiness = shower ? 2 : 3;
+  } else if (core.includes("snow")) {
+    precip = "snow";
+    precipLevel = precipLevelFromPrefix(core);
+    cloudiness = shower ? 2 : 3;
+  } else if (core.includes("rain")) {
+    precip = "rain";
+    precipLevel = precipLevelFromPrefix(core);
+    cloudiness = shower ? 2 : 3;
+  }
+
+  const visual = pickVisual(period, cloudiness, precip, precipLevel, thunder, fog);
+  return {
+    visual,
+    isNight: period === "night",
+    period,
+    cloudiness,
+    precip,
+    precipLevel,
+    thunder,
+    fog,
+  };
+}
+
+/** Regn ved frost vises som sludd eller snø. Snø fra symbolet blir stående. */
+export function applyTemperature(scene, tempC) {
+  const temp = Number(tempC);
+  if (!Number.isFinite(temp) || scene.precip !== "rain" || temp > 0) return scene;
+  const precip = temp <= -2 ? "snow" : "sleet";
+  const visual = pickVisual(scene.period, scene.cloudiness, precip, scene.precipLevel, scene.thunder, scene.fog);
+  return { ...scene, precip, visual };
+}
+
+export function sceneLabel(scene) {
+  const base = VISUAL_NB[scene.visual] || "Vær";
+  let label = scene.thunder && scene.precip !== "none" ? `${base} og torden` : base;
+  if (scene.period === "night") label = `${label}, natt`;
+  else if (scene.period === "twilight") label = `${label}, skumring`;
+  return label;
+}
+
+export function formatTempC(tempC) {
+  const rounded = Math.round(Number(tempC) * 10) / 10;
+  if (!Number.isFinite(rounded)) return "";
+  const abs = Math.abs(rounded).toFixed(1).replace(".", ",");
+  if (Object.is(rounded, -0) || rounded === 0) return "0,0 °C";
+  return `${rounded < 0 ? "−" : ""}${abs} °C`;
+}
+
+/** Klokke i nettleserens lokale sone. Ingen stedsnavn. */
+export function formatTime(iso) {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return "";
+  const parts = new Intl.DateTimeFormat("en-GB", {
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+  }).formatToParts(date);
+  const hour = parts.find((part) => part.type === "hour")?.value ?? "";
+  const minute = parts.find((part) => part.type === "minute")?.value ?? "";
+  return hour && minute ? `${hour}:${minute}` : "";
+}
+
+export function formatUpdated(iso, stale) {
+  const time = formatTime(iso);
+  if (!time) return "";
+  return `${stale ? "Sist oppdatert" : "Oppdatert"} ${time}`;
+}
+
+export function isStale(updated, now = Date.now()) {
+  if (!updated || updated === "now") return false;
+  const then = Date.parse(updated);
+  return Number.isFinite(then) && now - then > STALE_AFTER_MS;
+}
+
+/** Varm himmel over null, kald under. Mix 0 ved 0 °C, 1 ved +25 eller −20. */
+export function tempCssVars(tempC) {
+  const temp = Number(tempC);
+  if (!Number.isFinite(temp)) return { hue: "210", mix: "0.000" };
+  const hue = temp >= 0 ? "32" : "210";
+  const mix = temp >= 0 ? Math.min(1, temp / 25) : Math.min(1, -temp / 20);
+  return { hue, mix: mix.toFixed(3) };
+}
+
+export function resolveWeather(payload, now = Date.now()) {
+  const temp = Number(payload.temp);
+  const hasNight = typeof payload.is_night === "boolean";
+  let scene = mapSymbolCode(payload.symbol_code, hasNight ? payload.is_night : undefined);
+  scene = applyTemperature(scene, temp);
+  const updated = typeof payload.updated === "string" ? payload.updated : "";
+  const useNow = updated === "now";
+  const stale = useNow ? false : isStale(updated, now);
+  const clockIso = useNow ? new Date(now).toISOString() : updated;
+  return {
+    scene,
+    temp,
+    tempText: formatTempC(temp),
+    condition: sceneLabel(scene),
+    stale,
+    updatedText: clockIso ? formatUpdated(clockIso, stale) : "",
+    cssVars: tempCssVars(temp),
+  };
+}
+
+export function parseWeatherPayload(data) {
+  if (!data || typeof data !== "object") return { error: "invalid" };
+  if (data.error) return { error: String(data.error) };
+  if (typeof data.temp !== "number" || !Number.isFinite(data.temp)) return { error: "invalid" };
+  if (typeof data.symbol_code !== "string" || data.symbol_code.trim() === "") return { error: "invalid" };
+  const payload = {
+    temp: data.temp,
+    symbol_code: data.symbol_code.trim(),
+    updated: typeof data.updated === "string" ? data.updated : "",
+  };
+  if (typeof data.is_night === "boolean") payload.is_night = data.is_night;
+  return { payload };
+}
+
+/** Felt fra attributter. updated="now" holder demoen fersk. */
+export function payloadFromFields({ symbolCode, temp, isNight, updated }) {
+  if (symbolCode == null && temp == null) return null;
+  const data = {
+    temp: Number(temp),
+    symbol_code: symbolCode ?? "",
+    updated: updated == null ? "now" : updated,
+  };
+  if (isNight === true || isNight === "true") data.is_night = true;
+  else if (isNight === false || isNight === "false") data.is_night = false;
+  return parseWeatherPayload(data);
+}

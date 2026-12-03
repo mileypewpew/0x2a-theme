@@ -62,6 +62,14 @@ Sjekk summen i sidens CI, uten å laste ned noe utenfra:
 (cd vendor/0x2a-theme@0.1.0 && sha256sum -c 0x2a.css.sha256)
 ```
 
+Værkortet er ikke en del av CSS-fila. Det ligger i `components/weather-card/` og kopieres bare av sider som bruker kortet:
+
+```
+vendor/0x2a-theme@VERSION/components/weather-card/
+```
+
+Se `components/weather-card/README.md` for sjekksum og innhold.
+
 `dist/0x2a.css` har ikke `@font-face`. Siden beholder sin egen fontregel og sin egen sti. Temafilen setter bare `--sans`.
 
 Variablene har samme navn som sidene allerede bruker (`--bg`, `--surface-2`, `--radius`, `--shadow-lift`, `--page`, `--card-min-h`, …). Ekstra variabler (`--good`, `--mono`, `--maxw`, `--card-border`, …) endrer ingenting så lenge ingen regel bruker dem.

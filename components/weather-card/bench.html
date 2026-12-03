@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="nb">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Måling — værkort</title>
+    <meta name="description" content="Måleside for wim-weather-card. Åpne den på din egen maskin.">
+    <link rel="stylesheet" href="../../dist/0x2a.css">
+    <link rel="stylesheet" href="wim-weather-card.css">
+    <link rel="stylesheet" href="demo.css">
+  </head>
+  <body>
+    <header class="wrap">
+      <p class="kicker">0x2a-theme 0.1.0 · prototype</p>
+      <h1>Måling av værkortet</h1>
+      <p class="intro">Åpne denne siden på din egen laptop. Tall fra en virtuell maskin sier lite om en vanlig maskin. Siden måler tid til tekst, tid til scene, FPS, frametime og omtrentlig last. Gzip i siden bruker CompressionStream. Last siden på nytt for en kald start.</p>
+    </header>
+    <main class="wrap">
+      <section class="panel" aria-labelledby="kort-tittel">
+        <h2 id="kort-tittel">To synlige kort, én renderer</h2>
+        <ul class="cards">
+          <li>
+            <wim-weather-card symbol-code="clearsky_day" temp="18.5" is-night="false" updated="now">
+              <a class="card wim-card" href="https://example.org/vaer" aria-label="Vær. Klart, 18,5 °C. example.org">
+                <div class="wim-copy">
+                  <h3>Vær</h3>
+                  <p class="wim-temp">18,5 °C</p>
+                  <p class="summary wim-condition">Klart</p>
+                  <span class="url">example.org</span>
+                  <p class="wim-meta">Oppdatert nå</p>
+                </div>
+              </a>
+            </wim-weather-card>
+          </li>
+          <li>
+            <wim-weather-card symbol-code="snow" temp="-4.2" is-night="true" updated="now">
+              <a class="card wim-card" href="https://example.org/vaer" aria-label="Vær. Snø, natt, −4,2 °C. example.org">
+                <div class="wim-copy">
+                  <h3>Vær</h3>
+                  <p class="wim-temp">−4,2 °C</p>
+                  <p class="summary wim-condition">Snø, natt</p>
+                  <span class="url">example.org</span>
+                  <p class="wim-meta">Oppdatert nå</p>
+                </div>
+              </a>
+            </wim-weather-card>
+          </li>
+        </ul>
+      </section>
+      <section aria-labelledby="resultat-tittel">
+        <h2 id="resultat-tittel">Resultat</h2>
+        <pre id="rapport" aria-live="polite">Måler …</pre>
+        <button type="button" id="maal">Mål på nytt</button>
+      </section>
+      <div class="spacer"></div>
+      <section class="panel" aria-labelledby="utenfor-tittel">
+        <h2 id="utenfor-tittel">Utenfor skjermen</h2>
+        <p class="note">Dette kortet skal stå stille i løkken til det kommer inn i bildet.</p>
+        <ul class="cards">
+          <li>
+            <wim-weather-card symbol-code="heavyrain_day" temp="9.0" is-night="false" updated="now">
+              <a class="card wim-card" href="https://example.org/vaer" aria-label="Vær. Kraftig regn, 9,0 °C. example.org">
+                <div class="wim-copy">
+                  <h3>Vær</h3>
+                  <p class="wim-temp">9,0 °C</p>
+                  <p class="summary wim-condition">Kraftig regn</p>
+                  <span class="url">example.org</span>
+                  <p class="wim-meta">Oppdatert nå</p>
+                </div>
+              </a>
+            </wim-weather-card>
+          </li>
+        </ul>
+      </section>
+    </main>
+    <script type="module" src="wim-weather-card.js"></script>
+    <script type="module" src="bench.js"></script>
+  </body>
+</html>
