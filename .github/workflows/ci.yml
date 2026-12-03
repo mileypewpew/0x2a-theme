@@ -35,3 +35,13 @@ jobs:
 
       - name: Valider katalog-HTML
         run: npx html-validate catalog/index.html
+
+      - name: Valider prototype-HTML
+        run: npx html-validate proto/weather-card/index.html proto/weather-card/bench.html
+
+      - name: Test værkortets datamodul
+        run: node --test proto/weather-card/weather-data.test.mjs
+
+      - name: Sjekk Three.js-sjekksum
+        working-directory: "proto/weather-card/vendor/three@0.187.0"
+        run: sha256sum -c three.module.min.js.sha256
