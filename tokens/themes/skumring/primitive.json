@@ -1,0 +1,108 @@
+{
+  "_comment": "Rå Skumring-verdier, uten mening. Ingen 50–900-skala, derfor brukes de eksisterende navnene. Ikke legg til nye farger her.",
+  "themeName": "Skumring",
+  "color": {
+    "light": {
+      "bg": "#f5f5fa",
+      "surface": "#ffffff",
+      "surface-2": "#ecebf5",
+      "text": "#191a2e",
+      "muted": "#575a72",
+      "border": "#868aa3",
+      "accent": "#5a4bd1",
+      "accent-text": "#ffffff",
+      "accent-soft": "#e8e5fc",
+      "good": "#1d6b45",
+      "good-soft": "#e0f2e8",
+      "bad": "#b42335",
+      "bad-soft": "#fbe4e7",
+      "mid": "#8a5100"
+    },
+    "dark": {
+      "bg": "#11131c",
+      "surface": "#181b27",
+      "surface-2": "#212534",
+      "text": "#e8e9f3",
+      "muted": "#a4a8c0",
+      "border": "#666b8a",
+      "accent": "#a9a2ff",
+      "accent-text": "#16123d",
+      "accent-soft": "#2a2752",
+      "good": "#7bd8a4",
+      "good-soft": "#173426",
+      "bad": "#ff8d9c",
+      "bad-soft": "#3c1b23",
+      "mid": "#f3c06b"
+    }
+  },
+  "fontFamily": {
+    "sans": "\"IBM Plex Sans\", system-ui, -apple-system, \"Segoe UI\", Roboto, sans-serif",
+    "sansWimFm": "var(--font-ibm-plex-sans), \"IBM Plex Sans\", system-ui, -apple-system, \"Segoe UI\", Roboto, sans-serif",
+    "mono": "ui-monospace, \"SFMono-Regular\", \"Cascadia Mono\", Menlo, Consolas, monospace"
+  },
+  "fontDisplay": "swap",
+  "fontWeight": {
+    "regular": "400",
+    "medium": "560"
+  },
+  "fontSize": {
+    "sm": "0.875rem",
+    "md": "1rem",
+    "panel-title": "1.15rem"
+  },
+  "lineHeight": {
+    "tight": "1.15",
+    "title": "1.2",
+    "snug": "1.35",
+    "body": "1.5"
+  },
+  "letterSpacing": {
+    "tight": "-0.03em"
+  },
+  "radius": {
+    "lg": "20px"
+  },
+  "borderWidth": {
+    "default": "1px",
+    "strong": "2px"
+  },
+  "shadow": {
+    "light": "0 1px 2px rgb(25 26 46 / 0.06)",
+    "dark": "0 1px 2px rgb(0 0 0 / 0.35)"
+  },
+  "shadowLift": {
+    "light": "0 2px 6px rgb(25 26 46 / 0.05), 0 12px 32px rgb(25 26 46 / 0.08)",
+    "dark": "0 2px 6px rgb(0 0 0 / 0.3), 0 12px 32px rgb(0 0 0 / 0.35)"
+  },
+  "space": {
+    "2": "2px",
+    "3": "3px",
+    "8": "8px",
+    "16": "16px",
+    "20": "20px",
+    "page-gap-sm": "1.5rem",
+    "page-gap-lg": "2rem",
+    "page-block-sm": "1.25rem 2.5rem",
+    "page-block-lg": "2rem 3.5rem",
+    "page-inline-sm": "2rem",
+    "page-inline-lg": "4rem"
+  },
+  "size": {
+    "page": "68rem",
+    "maxw": "860px",
+    "maxw-portal": "900px",
+    "card-min-width": "16.5rem",
+    "card-min-h": "8.75rem",
+    "lede-max": "38rem"
+  },
+  "breakpoint": {
+    "card-min-h": "640px",
+    "page": "800px",
+    "panel": "960px"
+  },
+  "motion": {
+    "duration": "160ms",
+    "easing": "cubic-bezier(0.2, 0.7, 0.2, 1)",
+    "hover-lift": "-2px"
+  }
+}

@@ -1,0 +1,280 @@
+/* Katalogens egen ramme. Tokenverdiene kommer fra dist/0x2a.css.
+   @font-face ligger bare her, ikke i temafilen. */
+
+@font-face {
+  font-family: "IBM Plex Sans";
+  font-style: normal;
+  font-weight: 100 700;
+  font-stretch: 85% 100%;
+  font-display: swap;
+  src: url("../fonts/IBMPlexSans-Var-Roman.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "IBM Plex Mono";
+  font-style: normal;
+  font-weight: 100 700;
+  font-display: swap;
+  src: url("../fonts/IBMPlexMono-Var-Roman.woff2") format("woff2");
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--sans);
+  font-weight: 400;
+  font-synthesis: none;
+  line-height: 1.5;
+  text-rendering: optimizeLegibility;
+}
+
+:focus {
+  outline: none;
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+
+::selection {
+  background: var(--accent-soft);
+  color: var(--text);
+}
+
+.wrap {
+  width: min(var(--page), calc(100% - 2rem));
+  margin-inline: auto;
+  padding-block: 1.25rem 2.5rem;
+}
+
+main .wrap {
+  padding-top: 0;
+}
+
+.kicker {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.875rem;
+  font-weight: 560;
+  letter-spacing: -0.03em;
+}
+
+h1 {
+  margin: 8px 0 0;
+  /* Katalogtittel. 2rem er et eksisterende avstandsmål, ikke et skrift-token. */
+  font-size: 2rem;
+  font-weight: 560;
+  letter-spacing: -0.03em;
+  line-height: 1.15;
+}
+
+.scheme {
+  margin: 8px 0 0;
+  font-size: 0.875rem;
+}
+
+.intro,
+.note {
+  margin: 0.75rem 0 0;
+  max-width: 38rem;
+  color: var(--muted);
+  font-size: 1rem;
+  line-height: 1.5;
+}
+
+h2 {
+  margin: 2rem 0 0;
+  font-size: 1.15rem;
+  font-weight: 560;
+  letter-spacing: -0.03em;
+  line-height: 1.15;
+}
+
+.panel {
+  margin-top: 1.5rem;
+}
+
+.swatches,
+.specimens {
+  list-style: none;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16.5rem), 1fr));
+  gap: 16px;
+  margin: 16px 0 0;
+  padding: 0;
+}
+
+.swatch {
+  display: flex;
+  gap: 16px;
+  align-items: center;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 16px;
+  box-shadow: var(--shadow);
+}
+
+.chips {
+  display: flex;
+  gap: 8px;
+}
+
+.chip {
+  display: block;
+  width: 2.5rem;
+  height: 2.5rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
+.token,
+.hex,
+th code,
+td code,
+.type-mono,
+.type-plex-mono {
+  font-family: var(--mono);
+  font-size: 0.875rem;
+}
+
+.token,
+.hex {
+  display: block;
+  overflow-wrap: anywhere;
+}
+
+.hex {
+  color: var(--muted);
+}
+
+.type-sample {
+  margin: 16px 0 0;
+  max-width: 38rem;
+}
+
+.type-body {
+  font-size: 1rem;
+  font-weight: 400;
+  line-height: 1.5;
+}
+
+.type-title {
+  font-size: 1rem;
+  font-weight: 560;
+  letter-spacing: -0.03em;
+  line-height: 1.2;
+}
+
+.type-small {
+  color: var(--muted);
+  font-size: 0.875rem;
+  line-height: 1.35;
+}
+
+.type-plex-mono {
+  font-family: "IBM Plex Mono", ui-monospace, monospace;
+  font-weight: 400;
+}
+
+.specimen {
+  margin: 0;
+}
+
+.specimen-box {
+  height: 8.75rem;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
+.specimen-shadow {
+  box-shadow: var(--shadow);
+}
+
+.specimen-lift {
+  box-shadow: var(--shadow-lift);
+}
+
+.specimen figcaption {
+  margin: 8px 0 0;
+  color: var(--muted);
+  font-size: 0.875rem;
+  line-height: 1.35;
+}
+
+.table-wrap {
+  overflow-x: auto;
+  margin-top: 16px;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+th,
+td {
+  padding: 8px 16px 8px 0;
+  border-bottom: 1px solid var(--border);
+  text-align: left;
+  vertical-align: top;
+  font-weight: 400;
+}
+
+th {
+  font-weight: 560;
+}
+
+footer.wrap {
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
+footer a {
+  color: var(--accent);
+}
+
+.only-dark {
+  display: none;
+}
+
+@media (min-width: 800px) {
+  .wrap {
+    width: min(var(--page), calc(100% - 4rem));
+    padding-block: 2rem 3.5rem;
+  }
+
+  main .wrap {
+    padding-top: 0;
+  }
+}
+
+@media (prefers-color-scheme: dark) {
+  .only-light {
+    display: none;
+  }
+
+  .only-dark {
+    display: inline;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+}
