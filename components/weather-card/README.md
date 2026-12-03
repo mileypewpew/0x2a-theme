@@ -71,7 +71,13 @@ Prototypen bruker lokale fixtures. Attributten `src` kan peke på en URL med sam
 - `symbol_code` er en MET-kode. Den kan ha suffiks `_day`, `_night` eller `_polartwilight`.
 - `updated` er ISO-tid i UTC.
 - `is_night` er sannheten for dag og natt, også for teksten. Suffikset brukes til skumring, og som reserve når `is_night` mangler.
-- `sun_azimuth` og `sun_elevation` er valgfrie tall i grader. Begge må være endelige tall, ellers står sola fast oppe til høyre som før. Feil type blir `null`. Klienten regner ikke ut sola. Solskive bare når høyden er over 0. Nær 0° blir himmelen skumringsfarget. Mørketid er natt med høyde under 0: ingen skive og kald lav himmel. Midnattssol er dag med lav høyde over 0: skiven står lavt og lyset er varmt. Vind, nedbørsmengde og `source` leses ikke.
+- `sun_azimuth` og `sun_elevation` er valgfrie tall i grader. Begge må være endelige tall, ellers står sola fast oppe til høyre som før. Feil type blir `null`. Klienten regner ikke ut sola. Solskive bare når høyden er over 0. Nær 0° blir himmelen skumringsfarget. Mørketid er natt med høyde under 0: ingen skive og kald lav himmel. Midnattssol er dag med lav høyde over 0: skiven står lavt og lyset er varmt.
+- Kontrakt 1.1, lest fra wim.fm `docs/weather-contract.md` og `apps/web/lib/weather/types.ts`. De flate feltene er som før. `contract`, `source`, `wind`, `precipitation`, `humidity` og `pressure` er additive. Et manglende objekt, `null` eller feil type behandles som fraværende, ikke som feil. Ukjente felt ignoreres.
+- `wind.speed` er m/s og kreves for at objektet skal brukes. `wind.gust` er m/s eller `null`. `wind.from` er grader vinden kommer fra, 0 er nord, med klokka, eller `null`. Fart klemmes til 20 m/s. Den styrer nedbørens helling og fart, og skyenes drift. Uten `from` blir fallet litt raskere, uten sideveis helling. Uten `wind` er utseendet som før. Gust gir bare en liten, klemt variasjon i farten.
+- `precipitation.amount` er mm i intervallet og kreves for at objektet skal brukes. `interval_hours` er `1` eller `6`; seks timer deles på seks til mm per time. Annet intervall brukes som oppgitt, uten omregning. `kind` er `rain`, `sleet`, `snow` eller `null`. Mengden justerer tettheten, klemt så den ikke hopper langt fra symbolnivået. `kind` kan flytte regn mot sludd eller snø nær frysepunktet. Snø blir ikke regn, og et tørt symbol får ikke nedbør. Uten objektet brukes symbolet og temperaturen som før.
+- `humidity` er prosent. Over 90, og bare når symbolet ikke allerede er tåke, legges et svakt dis-slør. Ellers ignoreres den. `pressure` (hPa) leses ikke inn i modellen.
+- `source`, inkludert `source.location`, kopieres ikke. Det vises ikke, logges ikke, og skrives ikke til DOM eller attributter. Krediteringen «Data fra MET Norway / Yr» følger fortsatt vertsnavnet `wim.fm`, ikke feltet `source.attribution`.
+- SVG-reserven roterer nedbørsgruppen med `--wim-lean` (maks 18°). Skyene i SVG driver ikke med vinden. Uten vind er rotasjonen 0.
 
 Ved feil svarer endepunktet 503 med `{"error":"unavailable"}`. Kortet viser da den vanlige kortflaten uten scene: «Værdata er ikke tilgjengelig.»
 
@@ -105,15 +111,15 @@ Gzip under er `gzip -9` (`gzip.compress` nivå 9). Målesiden bruker `Compressio
 
 | Fil | Rå | gzip -9 |
 | --- | ---: | ---: |
-| `wim-weather-card.js` | 31 748 byte | 9 147 byte (9,1 kB) |
-| `gl-quad.js` | 4 280 byte | 1 604 byte (1,6 kB) |
-| `weather-data.js` | 8 638 byte | 2 825 byte (2,8 kB) |
+| `wim-weather-card.js` | 33 236 byte | 9 553 byte (9,6 kB) |
+| `gl-quad.js` | 4 564 byte | 1 666 byte (1,7 kB) |
+| `weather-data.js` | 14 116 byte | 4 399 byte (4,4 kB) |
 | `fps-gate.js` | 1 135 byte | 555 byte |
-| `wim-weather-card.css` | 8 163 byte | 2 338 byte (2,3 kB) |
-| Kortkode til sammen (js + css, sum av gzip) | 53 964 byte | 16 469 byte (16,5 kB) |
-| Samme filer gzip-et som én blob | | 15 634 byte (15,6 kB) |
+| `wim-weather-card.css` | 8 289 byte | 2 373 byte (2,4 kB) |
+| Kortkode til sammen (js + css, sum av gzip) | 61 340 byte | 18 546 byte (18,5 kB) |
+| Samme filer gzip-et som én blob | | 17 728 byte (17,7 kB) |
 
-Før rå WebGL var Three.js 189 462 byte gzip -9, og kortkoden 15 527 byte. Til sammen omtrent 205 kB. Etterpå er Three.js borte, og kortkoden er 16,5 kB summert.
+Før rå WebGL var Three.js 189 462 byte gzip -9. Etter rå WebGL, før kontrakt 1.1, var kortkoden 16,5 kB summert. Med vind og nedbør er den 18,5 kB. Three.js er fortsatt borte.
 
 Kjørt headless i denne virtuelle maskinen, Chrome med SwiftShader. **Dette er ikke en vanlig laptop.** Render-strengen skrives ikke ut. Åpne `bench.html` på egen maskin for tall som gjelder den. Tabellen under er den eldre Three.js-kjøringen. `?freeze=2` holder shader-tiden stille, til sammenligning.
 
@@ -174,7 +180,8 @@ node scripts/weather-card-sums.mjs --check
 - Temperatur fryser regn til sludd eller snø. Den gjør ikke et snøsymbol om til regn.
 - MET-attribusjon vises bare for vertsnavnet `wim.fm`.
 - Klokken er nettleserens sone, ikke en fast sone.
-- SVG-månen er enklere enn sigden i WebGL.
+- SVG-månen er enklere enn sigden i WebGL. SVG-nedbør heller med vinden, men SVG-skyene driver ikke.
+- `pressure` brukes ikke. Fukt gir bare et svakt dis-slør over 90 %, og ikke når symbolet allerede er tåke.
 - `CompressionStream` på målesiden er ikke gzip -9.
 - Chrome kan føre samme `import()` både som `script` og `fetch` i ressurstidslinjen. Det er fortsatt ett kall.
 - Tekstfargen i scenen er fast hex for værlyset, ikke `var(--text)`. Den følger ikke sidetemaet, med vilje, så dagtekst forblir mørk på mørk side.

@@ -229,6 +229,12 @@ wim-weather-card[data-painted="1"][data-scene="webgl"] .wim-svg {
 .wim-card[data-cloudiness="2"] .stars { opacity: 0.55; }
 .wim-card[data-cloudiness="3"] .moon { opacity: 0.45; }
 
+.wim-svg .precip-rain,
+.wim-svg .precip-snow {
+  transform-origin: 240px 24px;
+  transform: rotate(var(--wim-lean, 0deg));
+}
+
 .wim-card[data-precip="none"] .precip-rain,
 .wim-card[data-precip="none"] .precip-snow { display: none; }
 .wim-card[data-precip="rain"] .precip-snow { display: none; }

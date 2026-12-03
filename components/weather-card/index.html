@@ -14,7 +14,7 @@
       <p class="kicker">0x2a-theme 0.1.0 · prototype</p>
       <h1>Værkort</h1>
       <p class="scheme">Aktivt sidetema: <span class="only-light">lyst</span><span class="only-dark">mørkt</span>. Selve været har eget lys.</p>
-      <p class="intro">Hvert kort er én lenke. Teksten ligger i HTML og kan leses uten JavaScript. Scenen er bare bakgrunn. Shaderen brukes når WebGL finnes og bevegelse er tillatt. Ellers vises SVG. <code>is_night</code> styrer teksten. Solhøyde og asimut brukes bare når begge er tall.</p>
+      <p class="intro">Hvert kort er én lenke. Teksten ligger i HTML og kan leses uten JavaScript. Scenen er bare bakgrunn. Shaderen brukes når WebGL finnes og bevegelse er tillatt. Ellers vises SVG. <code>is_night</code> styrer teksten. Solhøyde og asimut brukes bare når begge er tall. Vind og nedbør fra kontrakt 1.1 endrer helling, fart og tetthet. Sted i svaret vises aldri.</p>
     </header>
     <main class="wrap">
       <section class="panel" id="tilstander" aria-labelledby="tilstander-tittel">
@@ -445,6 +445,78 @@
                 </a>
               </wim-weather-card>
               <figcaption>høyde −40° · mørketid · kald lav himmel</figcaption>
+            </figure>
+          </li>
+        </ul>
+      </section>
+      <section class="panel" id="vind" aria-labelledby="vind-tittel">
+        <h2 id="vind-tittel">Vind</h2>
+        <p class="note">Samme regn. Stille, sterk vind fra vest og fra øst. Fiksturene har et oppdiktet sted som ikke vises.</p>
+        <ul class="cards">
+          <li>
+            <figure>
+              <wim-weather-card src="fixtures/calm.json">
+                <a class="card wim-card" href="https://example.org/vaer" aria-label="Vær. Regn, 8,0 °C. example.org">
+                  <div class="wim-copy"><h3>Vær</h3><p class="wim-temp">8,0 °C</p><p class="summary">Regn</p><span class="url">example.org</span><p class="wim-meta">Oppdatert nå</p></div>
+                </a>
+              </wim-weather-card>
+              <figcaption>stille · 0,4 m/s</figcaption>
+            </figure>
+          </li>
+          <li>
+            <figure>
+              <wim-weather-card src="fixtures/wind-west.json">
+                <a class="card wim-card" href="https://example.org/vaer" aria-label="Vær. Regn, 8,0 °C. example.org">
+                  <div class="wim-copy"><h3>Vær</h3><p class="wim-temp">8,0 °C</p><p class="summary">Regn</p><span class="url">example.org</span><p class="wim-meta">Oppdatert nå</p></div>
+                </a>
+              </wim-weather-card>
+              <figcaption>fra vest · 16 m/s</figcaption>
+            </figure>
+          </li>
+          <li>
+            <figure>
+              <wim-weather-card src="fixtures/wind-east.json">
+                <a class="card wim-card" href="https://example.org/vaer" aria-label="Vær. Regn, 8,0 °C. example.org">
+                  <div class="wim-copy"><h3>Vær</h3><p class="wim-temp">8,0 °C</p><p class="summary">Regn</p><span class="url">example.org</span><p class="wim-meta">Oppdatert nå</p></div>
+                </a>
+              </wim-weather-card>
+              <figcaption>fra øst · 16 m/s</figcaption>
+            </figure>
+          </li>
+        </ul>
+      </section>
+      <section class="panel" id="nedbor" aria-labelledby="nedbor-tittel">
+        <h2 id="nedbor-tittel">Nedbør</h2>
+        <p class="note">Lett og kraftig regn, og snø i vind. Symbolet bestemmer typen. Mengden justerer tettheten.</p>
+        <ul class="cards">
+          <li>
+            <figure>
+              <wim-weather-card src="fixtures/rain-light.json">
+                <a class="card wim-card" href="https://example.org/vaer" aria-label="Vær. Lett regn, 9,0 °C. example.org">
+                  <div class="wim-copy"><h3>Vær</h3><p class="wim-temp">9,0 °C</p><p class="summary">Lett regn</p><span class="url">example.org</span><p class="wim-meta">Oppdatert nå</p></div>
+                </a>
+              </wim-weather-card>
+              <figcaption>lett regn · 0,2 mm</figcaption>
+            </figure>
+          </li>
+          <li>
+            <figure>
+              <wim-weather-card src="fixtures/rain-heavy.json">
+                <a class="card wim-card" href="https://example.org/vaer" aria-label="Vær. Kraftig regn, 7,0 °C. example.org">
+                  <div class="wim-copy"><h3>Vær</h3><p class="wim-temp">7,0 °C</p><p class="summary">Kraftig regn</p><span class="url">example.org</span><p class="wim-meta">Oppdatert nå</p></div>
+                </a>
+              </wim-weather-card>
+              <figcaption>kraftig regn · 8 mm</figcaption>
+            </figure>
+          </li>
+          <li>
+            <figure>
+              <wim-weather-card src="fixtures/snow-wind.json">
+                <a class="card wim-card" href="https://example.org/vaer" aria-label="Vær. Snø, −4,0 °C. example.org">
+                  <div class="wim-copy"><h3>Vær</h3><p class="wim-temp">−4,0 °C</p><p class="summary">Snø</p><span class="url">example.org</span><p class="wim-meta">Oppdatert nå</p></div>
+                </a>
+              </wim-weather-card>
+              <figcaption>snø i vind fra vest</figcaption>
             </figure>
           </li>
         </ul>

@@ -14,6 +14,7 @@ const VERTEX = `
 const NAMES = [
   "uTime", "uRes", "uPeriod", "uCloud", "uPrecip", "uLevel",
   "uTemp", "uFog", "uThunder", "uMotion", "uHasSun", "uAzimuth", "uElevation",
+  "uWindX", "uWindBoost", "uGust", "uMm", "uHaze",
 ];
 
 function compile(gl, type, source) {
@@ -132,6 +133,11 @@ export function createQuadRenderer(fragmentSource, onLost) {
       gl.uniform1f(loc.uHasSun, values.uHasSun);
       gl.uniform1f(loc.uAzimuth, values.uAzimuth);
       gl.uniform1f(loc.uElevation, values.uElevation);
+      gl.uniform1f(loc.uWindX, values.uWindX);
+      gl.uniform1f(loc.uWindBoost, values.uWindBoost);
+      gl.uniform1f(loc.uGust, values.uGust);
+      gl.uniform1f(loc.uMm, values.uMm);
+      gl.uniform1f(loc.uHaze, values.uHaze);
       gl.drawArrays(gl.TRIANGLES, 0, 6);
     },
     dispose() {
