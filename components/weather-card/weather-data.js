@@ -169,15 +169,129 @@ export function tempCssVars(tempC) {
   return { hue, mix: mix.toFixed(3) };
 }
 
+const PRECIP_KINDS = new Set(["rain", "sleet", "snow"]);
+
+function asObject(value) {
+  if (value == null || typeof value !== "object" || Array.isArray(value)) return null;
+  return value;
+}
+
+function finiteOrNull(value) {
+  return typeof value === "number" && Number.isFinite(value) ? value : null;
+}
+
+/** Hele `wind` er borte uten endelig `speed`. Feil type på gust/from blir null. */
+export function readWind(value) {
+  const wind = asObject(value);
+  if (!wind) return null;
+  const speed = finiteOrNull(wind.speed);
+  if (speed == null) return null;
+  return {
+    speed,
+    gust: wind.gust == null ? null : finiteOrNull(wind.gust),
+    from: wind.from == null ? null : finiteOrNull(wind.from),
+  };
+}
+
+/** Hele `precipitation` er borte uten endelig `amount`. `kind` utenfor rain/sleet/snow blir null. */
+export function readPrecipitation(value) {
+  const precip = asObject(value);
+  if (!precip) return null;
+  const amount = finiteOrNull(precip.amount);
+  if (amount == null) return null;
+  const hours = precip.interval_hours;
+  return {
+    amount,
+    interval_hours: hours === 1 || hours === 6 ? hours : null,
+    kind: PRECIP_KINDS.has(precip.kind) ? precip.kind : null,
+  };
+}
+
+/** Utelatt felt blir stående. null og feil type blir null. Prosent klemmes til 0–100. */
+export function readHumidity(value) {
+  if (value === undefined) return undefined;
+  if (value === null) return null;
+  const number = finiteOrNull(value);
+  if (number == null) return null;
+  return Math.min(100, Math.max(0, number));
+}
+
+/** mm i intervallet, omregnet til mm per time. Uten 1 eller 6 brukes mengden som den er. */
+export function mmPerHour(precipitation) {
+  if (!precipitation || !Number.isFinite(precipitation.amount)) return null;
+  const amount = Math.max(0, precipitation.amount);
+  if (precipitation.interval_hours === 6) return amount / 6;
+  return amount;
+}
+
+function withPrecip(scene, precip) {
+  const visual = pickVisual(scene.period, scene.cloudiness, precip, scene.precipLevel, scene.thunder, scene.fog);
+  return { ...scene, precip, visual };
+}
+
+/**
+ * `kind` kan justere typen, men snø blir ikke regn, og et tørt symbol får ikke nedbør.
+ * Varmt regn blir ikke snø. Frostregelen står når kind mangler.
+ */
+export function applyKind(scene, tempC, precipitation) {
+  if (!precipitation || precipitation.kind == null || scene.precip === "none") return scene;
+  if (scene.precip === "snow" || scene.precip === precipitation.kind) return scene;
+  const temp = Number(tempC);
+  if (!Number.isFinite(temp) || temp > 1 || precipitation.kind === "rain") return scene;
+  if (scene.precip === "sleet" && precipitation.kind === "snow" && temp <= -2) return withPrecip(scene, "snow");
+  if (scene.precip === "rain" && temp <= 1) {
+    return withPrecip(scene, precipitation.kind === "snow" && temp <= -2 ? "snow" : "sleet");
+  }
+  return scene;
+}
+
+/** Lett dis bare over 90 % og bare når symbolet ikke allerede er tåke. */
+export function hazeAmount(humidity, fog) {
+  if (fog || typeof humidity !== "number" || !Number.isFinite(humidity) || humidity < 90) return 0;
+  return Math.min(1, (humidity - 90) / 10);
+}
+
+/**
+ * Vind fra grader: 0 er nord, med klokka. Skjermen lener seg dit vinden blåser.
+ * Uten vind er alle ledd 0, som dagens loddrette fall. Fart klemmes til 20 m/s.
+ */
+export function windMotion(wind) {
+  const still = { has: false, x: 0, boost: 0, gust: 0, lean: 0 };
+  if (!wind || !Number.isFinite(wind.speed)) return still;
+  const speed = Math.min(Math.max(wind.speed, 0), 20);
+  const strength = Math.min(1, speed / 18);
+  let x = 0;
+  let down = strength * 0.25;
+  if (Number.isFinite(wind.from)) {
+    const rad = (wind.from * Math.PI) / 180;
+    x = -Math.sin(rad) * strength;
+    down = Math.max(0, Math.cos(rad)) * strength;
+  }
+  let gust = 0;
+  if (Number.isFinite(wind.gust)) gust = Math.min(0.25, Math.max(0, wind.gust - speed) / 12);
+  const lean = Math.round(Math.max(-18, Math.min(18, x * 18)) * 10) / 10;
+  const zero = (value) => (value === 0 ? 0 : value);
+  return {
+    has: true,
+    x: zero(Math.max(-1, Math.min(1, x))),
+    boost: zero(Math.min(1, down)),
+    gust: zero(gust),
+    lean: zero(lean),
+  };
+}
+
 export function resolveWeather(payload, now = Date.now()) {
   const temp = Number(payload.temp);
   const hasNight = typeof payload.is_night === "boolean";
   let scene = mapSymbolCode(payload.symbol_code, hasNight ? payload.is_night : undefined);
   scene = applyTemperature(scene, temp);
+  const precipitation = payload.precipitation ?? null;
+  scene = applyKind(scene, temp, precipitation);
   const updated = typeof payload.updated === "string" ? payload.updated : "";
   const useNow = updated === "now";
   const stale = useNow ? false : isStale(updated, now);
   const clockIso = useNow ? new Date(now).toISOString() : updated;
+  const motion = windMotion(payload.wind ?? null);
   return {
     scene,
     temp,
@@ -187,6 +301,32 @@ export function resolveWeather(payload, now = Date.now()) {
     updatedText: clockIso ? formatUpdated(clockIso, stale) : "",
     cssVars: tempCssVars(temp),
     sun: sunPair(payload),
+    wind: motion.has ? motion : null,
+    precipitation: precipitation
+      ? { ...precipitation, mmh: mmPerHour(precipitation) }
+      : null,
+    haze: hazeAmount(payload.humidity, scene.fog),
+  };
+}
+
+/** Tekst, data-attributter og CSS-variabler som kortet får skrive. Ingen sted. */
+export function domSurface(model) {
+  return {
+    texts: [model.tempText, model.condition, model.updatedText],
+    data: {
+      period: model.scene.period,
+      cloudiness: String(model.scene.cloudiness),
+      precip: model.scene.precip,
+      level: String(model.scene.precipLevel),
+      fog: model.scene.fog ? "true" : "false",
+      thunder: model.scene.thunder ? "true" : "false",
+      status: model.stale ? "stale" : "ok",
+    },
+    css: {
+      "--temp-hue": model.cssVars.hue,
+      "--temp-mix": model.cssVars.mix,
+      "--wim-lean": model.wind ? `${model.wind.lean}deg` : "0deg",
+    },
   };
 }
 
@@ -205,6 +345,11 @@ export function parseWeatherPayload(data) {
   const elevation = readOptionalNumber(data.sun_elevation);
   if (azimuth !== undefined) payload.sun_azimuth = azimuth;
   if (elevation !== undefined) payload.sun_elevation = elevation;
+  const wind = readWind(data.wind);
+  if (wind) payload.wind = wind;
+  const precipitation = readPrecipitation(data.precipitation);
+  if (precipitation) payload.precipitation = precipitation;
+  if ("humidity" in data) payload.humidity = readHumidity(data.humidity);
   return { payload };
 }
 

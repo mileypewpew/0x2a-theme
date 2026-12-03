@@ -2,16 +2,23 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   STALE_AFTER_MS,
+  applyKind,
   applyTemperature,
+  domSurface,
   formatTempC,
+  hazeAmount,
   isStale,
   mapSymbolCode,
+  mmPerHour,
   parseWeatherPayload,
   payloadFromFields,
+  readPrecipitation,
+  readWind,
   resolveWeather,
   sceneLabel,
   sunPair,
   tempCssVars,
+  windMotion,
 } from "./weather-data.js";
 
 test("klart, lettskyet, skyet, regn og snø", () => {
@@ -187,11 +194,90 @@ test("sol brukes bare når begge tallene er endelige", () => {
     symbol_code: "clearsky_day",
     updated: "now",
     is_night: false,
-    wind: { speed: 3 },
-    source: { location: { slug: "secret" } },
+    contract: "1.1",
+    pressure: 1008.4,
+    note: "ukjent",
+    source: { location: { name: "qxloc", lat: 0, lon: 0 } },
   });
-  assert.equal("wind" in extra.payload, false);
   assert.equal("source" in extra.payload, false);
+  assert.equal("pressure" in extra.payload, false);
+  assert.equal("contract" in extra.payload, false);
+  assert.equal("note" in extra.payload, false);
+});
+
+const PLACE = {
+  id: "met",
+  kind: "forecast",
+  fetched: "2026-12-03T23:00:00Z",
+  stale: false,
+  attribution: "MET Norway / Yr",
+  location: { name: "qxloc", lat: 0, lon: 0 },
+};
+
+test("kontrakt 1.1: vind, nedbør og fukt, uten sted", () => {
+  assert.equal(readWind(null), null);
+  assert.equal(readWind("sterk"), null);
+  assert.equal(readWind({ gust: 4, from: 90 }), null);
+  assert.deepEqual(readWind({ speed: 3, gust: null, from: 220 }), { speed: 3, gust: null, from: 220 });
+  assert.deepEqual(readWind({ speed: 3.0, gust: "4", from: false }), { speed: 3, gust: null, from: null });
+  assert.equal(readPrecipitation(null), null);
+  assert.equal(readPrecipitation({ kind: "rain" }), null);
+  assert.deepEqual(readPrecipitation({ amount: 0.4, interval_hours: 1, kind: "snow" }), {
+    amount: 0.4,
+    interval_hours: 1,
+    kind: "snow",
+  });
+  assert.equal(readPrecipitation({ amount: 2, interval_hours: 6, kind: "hagl" }).kind, null);
+  assert.equal(readPrecipitation({ amount: 2, interval_hours: 6, kind: "hagl" }).interval_hours, 6);
+  assert.equal(mmPerHour({ amount: 6, interval_hours: 6 }), 1);
+  assert.equal(mmPerHour({ amount: 1.2, interval_hours: 1 }), 1.2);
+  const parsed = parseWeatherPayload({
+    contract: "1.1",
+    temp: 7,
+    symbol_code: "rain",
+    updated: "2026-12-03T23:00:00Z",
+    is_night: false,
+    source: PLACE,
+    wind: { speed: 14, gust: 18, from: 270 },
+    precipitation: { amount: 1.2, interval_hours: 1, kind: "rain" },
+    humidity: 96,
+    pressure: 1008.4,
+    extra: { lat: 0 },
+  });
+  assert.equal("source" in parsed.payload, false);
+  assert.equal("pressure" in parsed.payload, false);
+  assert.equal("location" in parsed.payload, false);
+  assert.equal(parsed.payload.humidity, 96);
+  const model = resolveWeather(parsed.payload, Date.parse("2026-12-03T23:20:00Z"));
+  const blob = JSON.stringify({ payload: parsed.payload, model, surface: domSurface(model) });
+  assert.equal(blob.includes("qxloc"), false);
+  assert.equal(blob.includes("location"), false);
+  assert.equal(blob.includes("pressure"), false);
+  assert.equal(model.scene.precip, "rain");
+  assert.equal(model.precipitation.mmh, 1.2);
+  assert.ok(model.wind.x > 0.5);
+  assert.ok(windMotion({ speed: 14, gust: null, from: 90 }).x < -0.5);
+  assert.equal(windMotion({ speed: 0.4, gust: null, from: 0 }).lean, 0);
+  assert.equal(model.haze > 0, true);
+  const snow = resolveWeather(parseWeatherPayload({
+    temp: -4,
+    symbol_code: "snow",
+    updated: "now",
+    is_night: false,
+    precipitation: { amount: 4, interval_hours: 1, kind: "rain" },
+    source: PLACE,
+  }).payload, Date.parse("2026-12-03T23:20:00Z"));
+  assert.equal(snow.scene.precip, "snow");
+  assert.equal(JSON.stringify(domSurface(snow)).includes("qxloc"), false);
+  const warm = applyKind(mapSymbolCode("rain", false), 10, { amount: 3, interval_hours: 1, kind: "snow" });
+  assert.equal(warm.precip, "rain");
+  const dry = applyKind(mapSymbolCode("clearsky_day", false), 8, { amount: 5, interval_hours: 1, kind: "rain" });
+  assert.equal(dry.precip, "none");
+  assert.equal(hazeAmount(55, false), 0);
+  assert.equal(hazeAmount(96, true), 0);
+  assert.deepEqual(windMotion(null), { has: false, x: 0, boost: 0, gust: 0, lean: 0 });
+  assert.equal(parseWeatherPayload({ error: "unavailable", wind: { speed: 9 } }).error, "unavailable");
+  assert.equal(parseWeatherPayload({ error: "rate_limited" }).error, "rate_limited");
 });
 
 test("tekst mot scrim holder AA", () => {

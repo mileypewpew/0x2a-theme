@@ -1,0 +1,21 @@
+{
+  "contract": "1.1",
+  "temp": 7,
+  "symbol_code": "heavyrain_day",
+  "updated": "2026-12-03T23:10:00Z",
+  "is_night": false,
+  "sun_azimuth": 140,
+  "sun_elevation": 18,
+  "source": {
+    "id": "met",
+    "kind": "forecast",
+    "fetched": "2026-12-03T23:10:00Z",
+    "stale": false,
+    "attribution": null,
+    "location": { "name": "demo", "lat": 0, "lon": 0 }
+  },
+  "wind": { "speed": 4, "gust": 6, "from": 210 },
+  "precipitation": { "amount": 8, "interval_hours": 1, "kind": "rain" },
+  "humidity": 94,
+  "pressure": 998
+}

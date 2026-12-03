@@ -9,6 +9,7 @@
 import { createFpsGate, observeFrame } from "./fps-gate.js";
 import { createQuadRenderer } from "./gl-quad.js";
 import {
+  domSurface,
   parseWeatherPayload,
   payloadFromFields,
   resolveWeather,
@@ -28,6 +29,11 @@ const FRAGMENT = `
   uniform float uHasSun;
   uniform float uAzimuth;
   uniform float uElevation;
+  uniform float uWindX;
+  uniform float uWindBoost;
+  uniform float uGust;
+  uniform float uMm;
+  uniform float uHaze;
 
   float hash(vec2 p) {
     vec3 p3 = fract(vec3(p.xyx) * 0.1031);
@@ -57,11 +63,13 @@ const FRAGMENT = `
     return v;
   }
 
-  float rain(vec2 uv, float time, float amount) {
-    float speed = time * (1.1 + amount);
+  float rain(vec2 uv, float time, float amount, float windX, float windBoost, float gust) {
+    float wobble = gust * (0.5 + 0.5 * sin(time * 0.7));
+    float speed = time * (1.1 + amount) * (1.0 + windBoost * 0.65 + wobble * 0.2);
     float cols = mix(18.0, 34.0, amount);
     // gl_FragCoord.y er 0 i bunnen. Pluss tid flytter stripene mot lavere y, nedover i kortet.
-    vec2 g = vec2(uv.x * cols + uv.y * 5.0, uv.y * 7.0 + speed);
+    // windX 0 gir den gamle svake hellingen. Positiv windX lener mot høyre.
+    vec2 g = vec2(uv.x * cols + uv.y * (5.0 + windX * 14.0), uv.y * 7.0 + speed);
     vec2 id = floor(g);
     vec2 f = fract(g);
     float h = hash(id);
@@ -71,15 +79,16 @@ const FRAGMENT = `
     return streak * show;
   }
 
-  float snow(vec2 uv, float time, float amount) {
+  float snow(vec2 uv, float time, float amount, float windX, float windBoost) {
     float acc = 0.0;
     for (int layer = 0; layer < 3; layer++) {
       float depth = float(layer);
       float scale = 9.0 + depth * 7.0;
       vec2 g = uv * vec2(scale, scale * 0.85);
       g.x += sin(uv.y * 8.0 + time * (0.25 + depth * 0.1) + depth) * 0.18;
+      g.x += windX * (0.35 + depth * 0.08);
       // Samme akse som regnet: pluss tid er nedover i kortet.
-      g.y += time * (0.08 + depth * 0.035) * (1.0 + amount);
+      g.y += time * (0.08 + depth * 0.035) * (1.0 + amount) * (1.0 + windBoost * 0.45);
       vec2 id = floor(g);
       vec2 f = fract(g) - 0.5;
       float h = hash(id + depth * 3.1);
@@ -122,7 +131,9 @@ const FRAGMENT = `
     vec3 col = dayCol * dayW + twiCol * twiW + nightCol * nightW;
 
     float cover = clamp(uCloud, 0.0, 1.0);
-    float drift = time * 0.02;
+    float windX = clamp(uWindX, -1.0, 1.0);
+    float windBoost = clamp(uWindBoost, 0.0, 1.0);
+    float drift = time * 0.02 + time * windX * 0.025;
     float n1 = fbm(vec2(p.x * 1.15 + drift, p.y * 2.3 + 1.5));
     float n2 = fbm(vec2(p.x * 2.1 - drift * 1.3 + n1, p.y * 3.2));
     float field = n1 * 0.62 + n2 * 0.38;
@@ -196,13 +207,19 @@ const FRAGMENT = `
       snowW = 0.7;
     }
     float amount = clamp(max(uLevel, 0.35), 0.0, 1.0);
+    if (uMm >= 0.0 && (rainW > 0.0 || snowW > 0.0)) {
+      float fromMm = clamp(uMm / 6.0, 0.12, 1.0);
+      float mixed = mix(amount, fromMm, 0.55);
+      amount = clamp(mixed, amount - 0.28, amount + 0.28);
+      amount = clamp(amount, 0.12, 1.0);
+    }
     if (rainW > 0.0) {
-      float r = rain(uv, time, amount) * rainW;
+      float r = rain(uv, time, amount, windX, windBoost, clamp(uGust, 0.0, 0.25)) * rainW;
       vec3 dropCol = mix(vec3(0.16, 0.24, 0.52), vec3(0.74, 0.82, 1.0), nightW);
       col = mix(col, dropCol, clamp(r * 0.88, 0.0, 1.0));
     }
     if (snowW > 0.0) {
-      float s = snow(uv, time, amount) * snowW;
+      float s = snow(uv, time, amount, windX, windBoost) * snowW;
       col = mix(col, vec3(1.0), s);
     }
 
@@ -214,6 +231,12 @@ const FRAGMENT = `
       fog *= 0.45 + 0.55 * (1.0 - uv.y);
       vec3 fogCol = mix(vec3(0.91, 0.92, 0.96), vec3(0.55, 0.58, 0.68), nightW);
       col = mix(col, fogCol, fog * 0.88);
+    }
+
+    if (uHaze > 0.01 && uFog < 0.5) {
+      float veil = clamp(uHaze, 0.0, 1.0) * (0.35 + 0.65 * (1.0 - uv.y)) * 0.22;
+      vec3 hazeCol = mix(vec3(0.86, 0.88, 0.93), vec3(0.45, 0.48, 0.58), nightW);
+      col = mix(col, hazeCol, veil);
     }
 
     if (uThunder > 0.5) {
@@ -562,6 +585,11 @@ function paint(rec, now) {
     uHasSun: sun ? 1 : 0,
     uAzimuth: sun ? sun.azimuth : 0,
     uElevation: sun ? sun.elevation : 0,
+    uWindX: rec.model.wind ? rec.model.wind.x : 0,
+    uWindBoost: rec.model.wind ? rec.model.wind.boost : 0,
+    uGust: rec.model.wind ? rec.model.wind.gust : 0,
+    uMm: rec.model.precipitation ? rec.model.precipitation.mmh : -1,
+    uHaze: rec.model.haze || 0,
   });
   if (query) {
     gpuGl.endQuery(gpuExt.TIME_ELAPSED_EXT);
@@ -774,33 +802,34 @@ function fromWimFm(src) {
 
 function applyDom(rec) {
   const { link, model, sourceUrl } = rec;
-  const view = model.scene;
+  const surface = domSurface(model);
   link.classList.add("wim-card");
-  link.dataset.period = view.period;
-  link.dataset.cloudiness = String(view.cloudiness);
-  link.dataset.precip = view.precip;
-  link.dataset.level = String(view.precipLevel);
-  link.dataset.fog = view.fog ? "true" : "false";
-  link.dataset.thunder = view.thunder ? "true" : "false";
-  link.dataset.status = model.stale ? "stale" : "ok";
-  link.style.setProperty("--temp-hue", model.cssVars.hue);
-  link.style.setProperty("--temp-mix", model.cssVars.mix);
+  link.dataset.period = surface.data.period;
+  link.dataset.cloudiness = surface.data.cloudiness;
+  link.dataset.precip = surface.data.precip;
+  link.dataset.level = surface.data.level;
+  link.dataset.fog = surface.data.fog;
+  link.dataset.thunder = surface.data.thunder;
+  link.dataset.status = surface.data.status;
+  link.style.setProperty("--temp-hue", surface.css["--temp-hue"]);
+  link.style.setProperty("--temp-mix", surface.css["--temp-mix"]);
+  link.style.setProperty("--wim-lean", surface.css["--wim-lean"]);
   const host = ensureNodes(link);
   const temp = host.querySelector(".wim-temp");
   const summary = host.querySelector(".summary");
   const meta = host.querySelector(".wim-meta");
-  if (temp) temp.textContent = model.tempText;
-  if (summary) summary.textContent = model.condition;
+  if (temp) temp.textContent = surface.texts[0];
+  if (summary) summary.textContent = surface.texts[1];
   if (meta) {
     const bits = [];
-    if (model.updatedText) bits.push(model.updatedText);
+    if (surface.texts[2]) bits.push(surface.texts[2]);
     if (fromWimFm(sourceUrl)) bits.push("Data fra MET Norway / Yr");
     meta.textContent = bits.join(" · ");
   }
   const title = textOf(host, "h3") || "Vær";
   const url = textOf(host, ".url");
-  const parts = [title, `${model.condition}, ${model.tempText}`];
-  if (model.updatedText) parts.push(model.updatedText);
+  const parts = [title, `${surface.texts[1]}, ${surface.texts[0]}`];
+  if (surface.texts[2]) parts.push(surface.texts[2]);
   if (url) parts.push(url);
   link.setAttribute("aria-label", parts.join(". "));
 }

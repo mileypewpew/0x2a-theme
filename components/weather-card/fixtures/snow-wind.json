@@ -1,0 +1,21 @@
+{
+  "contract": "1.1",
+  "temp": -4,
+  "symbol_code": "snow_day",
+  "updated": "2026-12-03T23:10:00Z",
+  "is_night": false,
+  "sun_azimuth": 170,
+  "sun_elevation": 8,
+  "source": {
+    "id": "met",
+    "kind": "forecast",
+    "fetched": "2026-12-03T23:10:00Z",
+    "stale": false,
+    "attribution": null,
+    "location": { "name": "demo", "lat": 0, "lon": 0 }
+  },
+  "wind": { "speed": 12, "gust": 15, "from": 270 },
+  "precipitation": { "amount": 1.4, "interval_hours": 1, "kind": "snow" },
+  "humidity": 88,
+  "pressure": 1006
+}

@@ -1,0 +1,21 @@
+{
+  "contract": "1.1",
+  "temp": 8,
+  "symbol_code": "rain",
+  "updated": "2026-12-03T23:10:00Z",
+  "is_night": false,
+  "sun_azimuth": 160,
+  "sun_elevation": 12,
+  "source": {
+    "id": "met",
+    "kind": "forecast",
+    "fetched": "2026-12-03T23:10:00Z",
+    "stale": false,
+    "attribution": "MET Norway / Yr",
+    "location": { "name": "demo", "lat": 0, "lon": 0 }
+  },
+  "wind": { "speed": 16, "gust": 20, "from": 270 },
+  "precipitation": { "amount": 1.2, "interval_hours": 1, "kind": "rain" },
+  "humidity": 72,
+  "pressure": 1004
+}
