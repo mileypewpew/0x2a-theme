@@ -23,7 +23,7 @@ Bytt mellom lyst og mørkt sidetema i nettleseren. Selve været har eget lys, s�
 
 `<wim-weather-card>` er ett custom element. Hele kortet er én lenke, med tilgjengelig navn og synlig fokusring (3 px aksent, offset 3 px, fra temaet).
 
-Uten JavaScript er innholdet vanlig HTML: tittel, temperatur, beskrivelse, grått domene rett under beskrivelsen, og tidspunkt. Himmel kommer fra CSS. Uten WebGL, eller når `prefers-reduced-motion: reduce` gjelder, tegnes en SVG i kortet. Three.js lastes ikke i de tilfellene.
+Uten JavaScript er innholdet vanlig HTML: tittel, temperatur, beskrivelse, grått domene rett under beskrivelsen, og tidspunkt. Himmel kommer fra CSS. Uten WebGL, ved `prefers-reduced-motion: reduce`, ved `saveData`, eller når økten er låst til reserven, tegnes en SVG. Three.js lastes ikke i de tilfellene. Lav FPS etter 2,5 s oppvarming, et snitt under 30 i 4 s, låser statisk SVG for resten av økten. Tapt WebGL-kontekst gjør det samme. Det er ingen vei tilbake til shaderen i samme økt.
 
 Med WebGL og bevegelse tillatt lastes Three.js **én gang** med dynamisk `import()` fra den lokale fila. Det er ingen CDN og ingen bygging av siden. Scenen er bare bakgrunn (`aria-hidden`), bak en scrim, bak teksten.
 
@@ -44,6 +44,8 @@ components/weather-card/
   wim-weather-card.css
   weather-data.js         ren mapping, uten DOM
   weather-data.test.mjs
+  fps-gate.js             lås til SVG ved lav FPS
+  fps-gate.test.mjs
   demo.css
   fixtures/now.json
   fixtures/unavailable.json
@@ -68,7 +70,8 @@ Prototypen bruker lokale fixtures. Attributten `src` kan peke på en URL med sam
 - `temp` er °C med ett desimal.
 - `symbol_code` er en MET-kode. Den kan ha suffiks `_day`, `_night` eller `_polartwilight`.
 - `updated` er ISO-tid i UTC.
-- `is_night` er sannheten for dag og natt. Suffikset brukes til skumring, og som reserve når `is_night` mangler.
+- `is_night` er sannheten for dag og natt, også for teksten. Suffikset brukes til skumring, og som reserve når `is_night` mangler.
+- `sun_azimuth` og `sun_elevation` er valgfrie tall i grader. Begge må være endelige tall, ellers står sola fast oppe til høyre som før. Feil type blir `null`. Klienten regner ikke ut sola. Solskive bare når høyden er over 0. Nær 0° blir himmelen skumringsfarget. Mørketid er natt med høyde under 0: ingen skive og kald lav himmel. Midnattssol er dag med lav høyde over 0: skiven står lavt og lyset er varmt. Vind, nedbørsmengde og `source` leses ikke.
 
 Ved feil svarer endepunktet 503 med `{"error":"unavailable"}`. Kortet viser da den vanlige kortflaten uten scene: «Værdata er ikke tilgjengelig.»
 
@@ -113,11 +116,12 @@ Gzip under er `gzip -9` (`gzip.compress` nivå 9). Målesiden bruker `Compressio
 | Fil | Rå | gzip -9 |
 | --- | ---: | ---: |
 | `vendor/three@0.187.0/three.module.min.js` | 748 829 byte (748,8 kB) | 189 462 byte (189,5 kB) |
-| `wim-weather-card.js` | 31 036 byte | 9 038 byte (9,0 kB) |
-| `weather-data.js` | 7 489 byte | 2 517 byte (2,5 kB) |
-| `wim-weather-card.css` | 7 834 byte | 2 308 byte (2,3 kB) |
-| Kortkode til sammen (js + css, sum av gzip) | 46 359 byte | 13 863 byte (13,9 kB) |
-| Samme tre filer gzip-et som én blob | | 13 522 byte (13,5 kB) |
+| `wim-weather-card.js` | 33 869 byte | 9 809 byte (9,8 kB) |
+| `weather-data.js` | 8 638 byte | 2 825 byte (2,8 kB) |
+| `fps-gate.js` | 1 135 byte | 555 byte |
+| `wim-weather-card.css` | 8 163 byte | 2 338 byte (2,3 kB) |
+| Kortkode til sammen (js + css, sum av gzip) | 51 805 byte | 15 527 byte (15,5 kB) |
+| Samme filer gzip-et som én blob | | 15 035 byte (15,0 kB) |
 
 Kjørt headless i denne virtuelle maskinen, Chrome med SwiftShader (`ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero)), SwiftShader driver)`). **Dette er ikke en vanlig laptop.** Shaderen kjører på CPU-en i VM-en. Åpne `bench.html` på egen maskin for tall som gjelder den.
 

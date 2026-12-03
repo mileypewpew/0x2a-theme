@@ -6,6 +6,7 @@
  * skjermen og skjult fane tegnes ikke. disconnectedCallback rydder opp.
  */
 
+import { createFpsGate, observeFrame } from "./fps-gate.js";
 import {
   parseWeatherPayload,
   payloadFromFields,
@@ -31,6 +32,9 @@ const FRAGMENT = `
   uniform float uFog;
   uniform float uThunder;
   uniform float uMotion;
+  uniform float uHasSun;
+  uniform float uAzimuth;
+  uniform float uElevation;
 
   float hash(vec2 p) {
     vec3 p3 = fract(vec3(p.xyx) * 0.1031);
@@ -138,11 +142,38 @@ const FRAGMENT = `
     col = mix(col, cloudCol, clouds * (0.35 + cover * 0.6));
 
     vec2 sunPos = vec2(aspect * 0.80, 0.76);
+    float sunGate = 1.0;
+    float horizon = 0.0;
+    float polar = 0.0;
+    float lowSun = 0.0;
+    if (uHasSun > 0.5) {
+      float az = uAzimuth * 0.01745329252;
+      float x01 = clamp(0.62 + sin(az) * 0.22, 0.55, 0.92);
+      float yLift = clamp(uElevation, 0.0, 70.0) / 70.0;
+      sunPos = vec2(aspect * x01, 0.10 + yLift * 0.76);
+      sunGate = step(0.001, uElevation);
+      horizon = 1.0 - smoothstep(0.0, 14.0, abs(uElevation));
+      polar = nightW * (1.0 - step(0.0, uElevation));
+      lowSun = dayW * sunGate * (1.0 - smoothstep(5.0, 16.0, uElevation));
+      col = mix(col, twiCol, horizon * 0.82);
+      vec3 coldLow = mix(vec3(0.012, 0.028, 0.07), vec3(0.045, 0.07, 0.13), g);
+      col = mix(col, coldLow, polar * (1.0 - horizon) * 0.9);
+      vec3 warmLow = mix(vec3(0.99, 0.55, 0.32), dayCol, g);
+      col = mix(col, warmLow, lowSun * 0.55);
+      float glow = exp(-length(p - sunPos) * 2.6);
+      vec3 glowCol = mix(vec3(1.0, 0.72, 0.38), vec3(1.0, 0.42, 0.28), lowSun);
+      glowCol = mix(glowCol, vec3(0.72, 0.38, 0.42), horizon * (1.0 - sunGate));
+      col += glowCol * glow * mix(0.34, 0.06, polar);
+    }
+
     float sd = length(p - sunPos);
     float sunVis = (1.0 - nightW) * (1.0 - smoothstep(0.42, 0.92, cover));
     sunVis *= uFog > 0.5 ? 0.35 : 1.0;
-    col += vec3(1.0, 0.86, 0.48) * smoothstep(0.11, 0.07, sd) * sunVis;
-    col += vec3(1.0, 0.78, 0.42) * exp(-sd * 4.2) * 0.55 * sunVis;
+    if (uHasSun > 0.5) sunVis *= sunGate;
+    vec3 sunCore = mix(vec3(1.0, 0.86, 0.48), vec3(1.0, 0.55, 0.28), lowSun);
+    vec3 sunHalo = mix(vec3(1.0, 0.78, 0.42), vec3(1.0, 0.48, 0.24), lowSun);
+    col += sunCore * smoothstep(0.11, 0.07, sd) * sunVis;
+    col += sunHalo * exp(-sd * 4.2) * 0.55 * sunVis;
 
     vec2 moonPos = vec2(aspect * 0.80, 0.74);
     vec2 m = p - moonPos;
@@ -336,10 +367,14 @@ const debug = {
   gpuZero: 0,
   gpuDisjoint: 0,
   buffer: [0, 0],
+  fps: null,
+  downgraded: false,
+  sun: false,
 };
 globalThis.__wimWeatherDebug = debug;
 
 const records = new Map();
+const fpsGate = createFpsGate();
 const motionMedia = window.matchMedia("(prefers-reduced-motion: reduce)");
 
 let threePromise = null;
@@ -363,6 +398,27 @@ const gpuPending = [];
 
 function motionAllowed() {
   return !motionMedia.matches;
+}
+
+function saveDataOn() {
+  const conn = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
+  return Boolean(conn?.saveData);
+}
+
+function markStatic(rec) {
+  rec.el.dataset.static = "1";
+}
+
+function lockSvg(reason) {
+  if (fpsGate.locked && debug.downgraded) return;
+  fpsGate.locked = true;
+  debug.downgraded = reason || "fps";
+  webglOk = false;
+  for (const rec of records.values()) {
+    if (rec.mode === "off") continue;
+    markStatic(rec);
+    if (rec.mode !== "svg") setMode(rec, "svg");
+  }
 }
 
 function pushSample(list, value) {
@@ -509,6 +565,11 @@ function paint(rec, now) {
   uniforms.uFog.value = view.fog ? 1 : 0;
   uniforms.uThunder.value = view.thunder ? 1 : 0;
   uniforms.uMotion.value = motionAllowed() ? 1 : 0;
+  const sun = rec.model.sun;
+  uniforms.uHasSun.value = sun ? 1 : 0;
+  uniforms.uAzimuth.value = sun ? sun.azimuth : 0;
+  uniforms.uElevation.value = sun ? sun.elevation : 0;
+  debug.sun = Boolean(sun);
   renderer.setViewport(0, 0, w, h);
   renderer.setScissorTest(false);
   let query = null;
@@ -543,6 +604,7 @@ function loop(now) {
   const t0 = performance.now();
   let painted = 0;
   let visible = 0;
+  let drewVisible = false;
   for (const rec of records.values()) {
     if (rec.mode !== "webgl") continue;
     if (rec.visible) visible += 1;
@@ -550,8 +612,15 @@ function loop(now) {
       if (paint(rec, now)) {
         painted += 1;
         rec.dirty = false;
+        if (rec.visible) drewVisible = true;
       }
     }
+  }
+  if (drewVisible && observeFrame(fpsGate, now, dt)) {
+    debug.fps = fpsGate.fps;
+    lockSvg("fps");
+  } else if (fpsGate.fps != null) {
+    debug.fps = fpsGate.fps;
   }
   const js = performance.now() - t0;
   if (painted > 0 && dt > 0 && dt < 250) {
@@ -635,9 +704,7 @@ function ensureRenderer(THREE) {
   debug.gpuTimer = Boolean(gpuExt);
   renderer.domElement.addEventListener("webglcontextlost", (event) => {
     event.preventDefault();
-    webglOk = false;
-    for (const rec of records.values()) setMode(rec, "svg");
-    disposeRenderer();
+    lockSvg("context");
   });
   geometry = new THREE.PlaneGeometry(2, 2);
   material = new THREE.ShaderMaterial({
@@ -657,6 +724,9 @@ function ensureRenderer(THREE) {
       uFog: { value: 0 },
       uThunder: { value: 0 },
       uMotion: { value: 1 },
+      uHasSun: { value: 0 },
+      uAzimuth: { value: 0 },
+      uElevation: { value: 0 },
     },
   });
   const mesh = new THREE.Mesh(geometry, material);
@@ -847,7 +917,8 @@ async function enableWebgl(rec) {
       setMode(rec, "svg");
       return;
     }
-    if (!rec.el.isConnected || !motionAllowed() || !detectWebGL()) {
+    if (!rec.el.isConnected || fpsGate.locked || saveDataOn() || !motionAllowed() || !detectWebGL()) {
+      if (fpsGate.locked || saveDataOn()) markStatic(rec);
       setMode(rec, "svg");
       return;
     }
@@ -886,8 +957,9 @@ function syncGraphics(rec) {
     return;
   }
   ensureScene(rec.link);
-  if (motionAllowed() && detectWebGL()) enableWebgl(rec);
-  else setMode(rec, "svg");
+  if (fpsGate.locked || saveDataOn()) markStatic(rec);
+  if (fpsGate.locked || saveDataOn() || !motionAllowed() || !detectWebGL()) setMode(rec, "svg");
+  else enableWebgl(rec);
 }
 
 function fieldsFromElement(el) {
@@ -899,12 +971,14 @@ function fieldsFromElement(el) {
     temp,
     isNight: el.getAttribute("is-night"),
     updated: el.getAttribute("updated"),
+    sunAzimuth: el.getAttribute("sun-azimuth"),
+    sunElevation: el.getAttribute("sun-elevation"),
   });
 }
 
 class WimWeatherCard extends HTMLElement {
   static get observedAttributes() {
-    return ["symbol-code", "temp", "is-night", "updated", "src"];
+    return ["symbol-code", "temp", "is-night", "updated", "src", "sun-azimuth", "sun-elevation"];
   }
 
   connectedCallback() {

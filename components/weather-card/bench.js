@@ -84,6 +84,7 @@ async function measure() {
     fileSize("vendor/three@0.187.0/three.module.min.js"),
     fileSize("wim-weather-card.js"),
     fileSize("weather-data.js"),
+    fileSize("fps-gate.js"),
     fileSize("wim-weather-card.css"),
   ]);
   const cardBytes = files.slice(1).reduce((sum, file) => sum + file.raw, 0);
