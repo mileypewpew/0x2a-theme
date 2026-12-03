@@ -1,0 +1,36 @@
+{
+  "name": "0x2a-theme",
+  "version": "0.1.0",
+  "description": "Delt designtema. Versjon 0.1.0 inneholder Skumring.",
+  "type": "module",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/mileypewpew/0x2a-theme.git"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "files": [
+    "dist",
+    "fonts",
+    "tokens"
+  ],
+  "exports": {
+    ".": "./dist/0x2a.css",
+    "./0x2a.css": "./dist/0x2a.css",
+    "./design": "./dist/design.ts",
+    "./tokens/skumring/primitive": "./tokens/themes/skumring/primitive.json",
+    "./tokens/skumring/semantic": "./tokens/themes/skumring/semantic.json",
+    "./tokens/skumring/component": "./tokens/themes/skumring/component.json"
+  },
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "check": "node scripts/build.mjs --check",
+    "contrast": "node scripts/check-contrast.mjs",
+    "design": "node scripts/generate-design-ts.mjs"
+  },
+  "devDependencies": {
+    "html-validate": "11.23.0"
+  }
+}

@@ -1,0 +1,176 @@
+/* 0x2a-theme 0.1.0 — Skumring
+   Generert av scripts/build.mjs fra tokens/themes/skumring/.
+   Ikke rediger for hånd.
+   Ingen @font-face: siden hoster skriften selv.
+   --border på --surface-2 er under 3:1. Tegn hårstreker på --bg eller --surface. */
+
+:root {
+  color-scheme: light;
+  --bg: #f5f5fa;
+  --surface: #ffffff;
+  --surface-2: #ecebf5;
+  --text: #191a2e;
+  --muted: #575a72;
+  --border: #868aa3;
+  --accent: #5a4bd1;
+  --accent-text: #ffffff;
+  --accent-soft: #e8e5fc;
+  --good: #1d6b45;
+  --good-soft: #e0f2e8;
+  --bad: #b42335;
+  --bad-soft: #fbe4e7;
+  --mid: #8a5100;
+  --domain: var(--muted);
+  --radius: 20px;
+  --shadow: 0 1px 2px rgb(25 26 46 / 0.06);
+  --shadow-lift: 0 2px 6px rgb(25 26 46 / 0.05), 0 12px 32px rgb(25 26 46 / 0.08);
+  --sans: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --mono: ui-monospace, "SFMono-Regular", "Cascadia Mono", Menlo, Consolas, monospace;
+  --maxw: 860px;
+  --maxw-portal: 900px;
+  --card-border: 1px;
+  --card-border-strong: 2px;
+  --card-border-portal: 2px;
+  --page: 68rem;
+  --card-min-h: 0px;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --bg: #11131c;
+    --surface: #181b27;
+    --surface-2: #212534;
+    --text: #e8e9f3;
+    --muted: #a4a8c0;
+    --border: #666b8a;
+    --accent: #a9a2ff;
+    --accent-text: #16123d;
+    --accent-soft: #2a2752;
+    --good: #7bd8a4;
+    --good-soft: #173426;
+    --bad: #ff8d9c;
+    --bad-soft: #3c1b23;
+    --mid: #f3c06b;
+    --shadow: 0 1px 2px rgb(0 0 0 / 0.35);
+    --shadow-lift: 0 2px 6px rgb(0 0 0 / 0.3), 0 12px 32px rgb(0 0 0 / 0.35);
+  }
+}
+
+.panel {
+  background:
+    radial-gradient(120% 140% at 0% 0%, var(--accent-soft) 0%, transparent 55%),
+    var(--surface);
+  border: var(--card-border) solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  padding: 2rem 1rem;
+}
+
+.panel h2 {
+  margin: 0;
+  font-size: 1.15rem;
+  font-weight: 560;
+  letter-spacing: -0.03em;
+  line-height: 1.15;
+}
+
+.cards {
+  list-style: none;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16.5rem), 1fr));
+  align-items: stretch;
+  gap: 16px;
+  margin: 16px 0 0;
+  padding: 0;
+}
+
+/* Listeelementet er flex, så lenken fyller cellen og kortene blir like høye. */
+.cards > li {
+  display: flex;
+  min-width: 0;
+}
+
+.card {
+  position: relative;
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  width: 100%;
+  height: 100%;
+  min-height: var(--card-min-h);
+  min-width: 0;
+  padding: 20px;
+  background: var(--surface-2);
+  color: var(--text);
+  text-decoration: none;
+  border-radius: var(--radius);
+  transition:
+    transform 160ms cubic-bezier(0.2, 0.7, 0.2, 1),
+    background-color 160ms cubic-bezier(0.2, 0.7, 0.2, 1),
+    box-shadow 160ms cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+.card:hover {
+  background: var(--surface);
+  transform: translateY(-2px);
+  box-shadow: 0 0 0 1px var(--accent), var(--shadow-lift);
+}
+
+.card:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 3px;
+  z-index: 1;
+}
+
+.card h3,
+.card p {
+  margin: 0;
+  overflow-wrap: break-word;
+}
+
+.card h3 {
+  font-size: 1rem;
+  font-weight: 560;
+  letter-spacing: -0.03em;
+  line-height: 1.2;
+}
+
+.summary {
+  color: var(--muted);
+  font-size: 0.875rem;
+  line-height: 1.35;
+}
+
+.card .url {
+  color: var(--muted);
+  font-size: 0.875rem;
+  font-weight: 400;
+  line-height: 1.35;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+
+@media (min-width: 640px) {
+  :root {
+    --card-min-h: 8.75rem;
+  }
+}
+
+@media (min-width: 960px) {
+  .panel {
+    padding: 3rem 2rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .card {
+    transition: none;
+  }
+
+  .card:hover {
+    transform: none;
+  }
+}

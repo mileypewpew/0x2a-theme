@@ -1,0 +1,37 @@
+name: ci
+
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+
+jobs:
+  ci:
+    name: ci
+    runs-on: ubuntu-latest
+    steps:
+      - name: Hent kode
+        uses: actions/checkout@v4
+
+      - name: Sett opp Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+
+      - name: Installer avhengigheter
+        run: npm ci
+
+      - name: Sjekk at dist og katalog er i synk
+        run: node scripts/build.mjs --check
+
+      - name: Sjekk kontrast
+        run: node scripts/check-contrast.mjs
+
+      - name: Sjekk sjekksum
+        working-directory: dist
+        run: sha256sum -c 0x2a.css.sha256
+
+      - name: Valider katalog-HTML
+        run: npx html-validate catalog/index.html

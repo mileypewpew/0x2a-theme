@@ -1,0 +1,52 @@
+{
+  "_comment": "Semantiske alias til primitivene. Lys og mørk settes med prefers-color-scheme. Domenetekst på kort er bevisst den samme som muted.",
+  "color": {
+    "bg": "{color.light.bg} | {color.dark.bg}",
+    "surface": "{color.light.surface} | {color.dark.surface}",
+    "surface-2": "{color.light.surface-2} | {color.dark.surface-2}",
+    "text": "{color.light.text} | {color.dark.text}",
+    "muted": "{color.light.muted} | {color.dark.muted}",
+    "border": "{color.light.border} | {color.dark.border}",
+    "accent": "{color.light.accent} | {color.dark.accent}",
+    "accent-text": "{color.light.accent-text} | {color.dark.accent-text}",
+    "accent-soft": "{color.light.accent-soft} | {color.dark.accent-soft}",
+    "good": "{color.light.good} | {color.dark.good}",
+    "good-soft": "{color.light.good-soft} | {color.dark.good-soft}",
+    "bad": "{color.light.bad} | {color.dark.bad}",
+    "bad-soft": "{color.light.bad-soft} | {color.dark.bad-soft}",
+    "mid": "{color.light.mid} | {color.dark.mid}",
+    "domain": "{color.muted}"
+  },
+  "font": {
+    "sans": "{fontFamily.sans}",
+    "mono": "{fontFamily.mono}",
+    "display": "{fontDisplay}",
+    "weight-body": "{fontWeight.regular}",
+    "weight-title": "{fontWeight.medium}"
+  },
+  "radius": "{radius.lg}",
+  "shadow": "{shadow.light} | {shadow.dark}",
+  "shadow-lift": "{shadowLift.light} | {shadowLift.dark}",
+  "border-width": "{borderWidth.default}",
+  "border-width-strong": "{borderWidth.strong}",
+  "border-width-portal": "{borderWidth.strong}",
+  "size": {
+    "page": "{size.page}",
+    "maxw": "{size.maxw}",
+    "maxw-portal": "{size.maxw-portal}"
+  },
+  "focus": {
+    "width": "2px",
+    "offset": "3px",
+    "color": "{color.accent}"
+  },
+  "contrast": {
+    "text-aa": "4.5",
+    "ui-3": "3.0",
+    "notes": [
+      "Domene, lyst: #575a72 på #ecebf5 = 5,71:1",
+      "Domene, mørkt: #a4a8c0 på #212534 = 6,48:1",
+      "--border på --surface-2 er under 3:1 (2,88 lyst, 2,93 mørkt). Hårstreker skal tegnes på --bg eller --surface, ikke på --surface-2."
+    ]
+  }
+}

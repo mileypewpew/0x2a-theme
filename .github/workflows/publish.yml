@@ -1,0 +1,83 @@
+# Manuell utgivelse fra main. Kjører ikke på push, tag eller pull request.
+# Krever hemmeligheten NPM_TOKEN. Bekreft med versjonen fra package.json.
+
+name: publish
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirm:
+        description: "Skriv versjonen fra package.json, for eksempel 0.1.0"
+        required: true
+        type: string
+
+permissions:
+  contents: write
+  id-token: write
+
+jobs:
+  publish:
+    name: publish
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Hent kode
+        uses: actions/checkout@v4
+
+      - name: Sett opp Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          registry-url: "https://registry.npmjs.org"
+
+      - name: Installer avhengigheter
+        run: npm ci
+
+      - name: Krev bekreftet versjon
+        run: |
+          version=$(node -p "require('./package.json').version")
+          if [ "$version" != "${{ inputs.confirm }}" ]; then
+            echo "Bekreftelsen matcher ikke package.json ($version)."
+            exit 1
+          fi
+
+      - name: Sjekk at dist og katalog er i synk
+        run: node scripts/build.mjs --check
+
+      - name: Sjekk kontrast
+        run: node scripts/check-contrast.mjs
+
+      - name: Sjekk sjekksum
+        working-directory: dist
+        run: sha256sum -c 0x2a.css.sha256
+
+      - name: Avvis hvis tag eller npm-versjon finnes
+        run: |
+          version=$(node -p "require('./package.json').version")
+          if git ls-remote --tags origin "v$version" | grep -q "v$version"; then
+            echo "Taggen v$version finnes allerede."
+            exit 1
+          fi
+          if npm view "0x2a-theme@$version" version >/dev/null 2>&1; then
+            echo "Versjonen finnes allerede på npm."
+            exit 1
+          fi
+
+      - name: Publiser til npm
+        run: npm publish --provenance
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+
+      - name: Tag og GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=$(node -p "require('./package.json').version")
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git tag -a "v$version" -m "v$version"
+          git push origin "v$version"
+          gh release create "v$version" dist/0x2a.css dist/0x2a.css.sha256 \
+            --title "v$version" \
+            --notes "Se CHANGELOG.md."

@@ -1,0 +1,494 @@
+<!DOCTYPE html>
+<html lang="nb">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Skumring — 0x2a-theme</title>
+    <meta name="description" content="Katalog for 0x2a-theme 0.1.0, temaet Skumring.">
+    <link rel="stylesheet" href="../dist/0x2a.css">
+    <link rel="stylesheet" href="catalog.css">
+    <style>
+.chip-light-bg { background-color: #f5f5fa; }
+.chip-dark-bg { background-color: #11131c; }
+.chip-light-surface { background-color: #ffffff; }
+.chip-dark-surface { background-color: #181b27; }
+.chip-light-surface-2 { background-color: #ecebf5; }
+.chip-dark-surface-2 { background-color: #212534; }
+.chip-light-text { background-color: #191a2e; }
+.chip-dark-text { background-color: #e8e9f3; }
+.chip-light-muted { background-color: #575a72; }
+.chip-dark-muted { background-color: #a4a8c0; }
+.chip-light-border { background-color: #868aa3; }
+.chip-dark-border { background-color: #666b8a; }
+.chip-light-accent { background-color: #5a4bd1; }
+.chip-dark-accent { background-color: #a9a2ff; }
+.chip-light-accent-text { background-color: #ffffff; }
+.chip-dark-accent-text { background-color: #16123d; }
+.chip-light-accent-soft { background-color: #e8e5fc; }
+.chip-dark-accent-soft { background-color: #2a2752; }
+.chip-light-good { background-color: #1d6b45; }
+.chip-dark-good { background-color: #7bd8a4; }
+.chip-light-good-soft { background-color: #e0f2e8; }
+.chip-dark-good-soft { background-color: #173426; }
+.chip-light-bad { background-color: #b42335; }
+.chip-dark-bad { background-color: #ff8d9c; }
+.chip-light-bad-soft { background-color: #fbe4e7; }
+.chip-dark-bad-soft { background-color: #3c1b23; }
+.chip-light-mid { background-color: #8a5100; }
+.chip-dark-mid { background-color: #f3c06b; }
+.chip-light-domain { background-color: #575a72; }
+.chip-dark-domain { background-color: #a4a8c0; }
+    </style>
+  </head>
+  <body>
+    <header class="wrap">
+      <p class="kicker">0x2a-theme 0.1.0</p>
+      <h1>Skumring</h1>
+      <p class="scheme">Aktivt tema: <span class="only-light">lyst</span><span class="only-dark">mørkt</span></p>
+      <p class="intro">Katalog over tokens og komponenter. Teksten under er nøytralt eksempelinnhold.</p>
+    </header>
+    <main>
+      <div class="wrap">
+        <section aria-labelledby="panel-tittel">
+          <div class="panel">
+            <h2 id="panel-tittel">Eksempelpanel</h2>
+            <ul class="cards">
+              <li>
+                <a class="card" href="https://example.org/">
+                  <h3>Første kort</h3>
+                  <p class="summary">En kort beskrivelse av eksempelet.</p>
+                  <span class="url">example.org</span>
+                </a>
+              </li>
+              <li>
+                <a class="card" href="https://example.com/">
+                  <h3>Andre kort</h3>
+                  <p class="summary">En litt lengre beskrivelse som går over to linjer, så rutenettet kan vise ulik mengde tekst.</p>
+                  <span class="url">example.com</span>
+                </a>
+              </li>
+              <li>
+                <a class="card" href="https://example.net/">
+                  <h3>Tredje kort</h3>
+                  <p class="summary">Domenet ligger rett under teksten, i grått og uten understrek.</p>
+                  <span class="url">example.net</span>
+                </a>
+              </li>
+            </ul>
+          </div>
+          <p class="note">Hviletilstand. Hover løfter kortet 2px (160ms) og legger en aksentring med skygge-løft. Fokus er 3px aksent, 3px utenfor. Redusert bevegelse slår av løftet. Hele kortet er én lenke, med tittel og domene i navnet.</p>
+        </section>
+
+        <section aria-labelledby="farger">
+          <h2 id="farger">Farger</h2>
+          <p class="note">Hver flis viser lyst og mørkt, uavhengig av aktivt tema. Domenetekst bruker samme farge som muted.</p>
+          <ul class="swatches">
+          <li class="swatch">
+            <span class="chips" aria-hidden="true">
+              <span class="chip chip-light-bg"></span>
+              <span class="chip chip-dark-bg"></span>
+            </span>
+            <span class="swatch-text">
+              <span class="token">--bg</span>
+              <span class="hex">Lyst #f5f5fa</span>
+              <span class="hex">Mørkt #11131c</span>
+            </span>
+          </li>
+          <li class="swatch">
+            <span class="chips" aria-hidden="true">
+              <span class="chip chip-light-surface"></span>
+              <span class="chip chip-dark-surface"></span>
+            </span>
+            <span class="swatch-text">
+              <span class="token">--surface</span>
+              <span class="hex">Lyst #ffffff</span>
+              <span class="hex">Mørkt #181b27</span>
+            </span>
+          </li>
+          <li class="swatch">
+            <span class="chips" aria-hidden="true">
+              <span class="chip chip-light-surface-2"></span>
+              <span class="chip chip-dark-surface-2"></span>
+            </span>
+            <span class="swatch-text">
+              <span class="token">--surface-2</span>
+              <span class="hex">Lyst #ecebf5</span>
+              <span class="hex">Mørkt #212534</span>
+            </span>
+          </li>
+          <li class="swatch">
+            <span class="chips" aria-hidden="true">
+              <span class="chip chip-light-text"></span>
+              <span class="chip chip-dark-text"></span>
+            </span>
+            <span class="swatch-text">
+              <span class="token">--text</span>
+              <span class="hex">Lyst #191a2e</span>
+              <span class="hex">Mørkt #e8e9f3</span>
+            </span>
+          </li>
+          <li class="swatch">
+            <span class="chips" aria-hidden="true">
+              <span class="chip chip-light-muted"></span>
+              <span class="chip chip-dark-muted"></span>
+            </span>
+            <span class="swatch-text">
+              <span class="token">--muted</span>
+              <span class="hex">Lyst #575a72</span>
+              <span class="hex">Mørkt #a4a8c0</span>
+            </span>
+          </li>
+          <li class="swatch">
+            <span class="chips" aria-hidden="true">
+              <span class="chip chip-light-border"></span>
+              <span class="chip chip-dark-border"></span>
+            </span>
+            <span class="swatch-text">
+              <span class="token">--border</span>
+              <span class="hex">Lyst #868aa3</span>
+              <span class="hex">Mørkt #666b8a</span>
+            </span>
+          </li>
+          <li class="swatch">
+            <span class="chips" aria-hidden="true">
+              <span class="chip chip-light-accent"></span>
+              <span class="chip chip-dark-accent"></span>
+            </span>
+            <span class="swatch-text">
+              <span class="token">--accent</span>
+              <span class="hex">Lyst #5a4bd1</span>
+              <span class="hex">Mørkt #a9a2ff</span>
+            </span>
+          </li>
+          <li class="swatch">
+            <span class="chips" aria-hidden="true">
+              <span class="chip chip-light-accent-text"></span>
+              <span class="chip chip-dark-accent-text"></span>
+            </span>
+            <span class="swatch-text">
+              <span class="token">--accent-text</span>
+              <span class="hex">Lyst #ffffff</span>
+              <span class="hex">Mørkt #16123d</span>
+            </span>
+          </li>
+          <li class="swatch">
+            <span class="chips" aria-hidden="true">
+              <span class="chip chip-light-accent-soft"></span>
+              <span class="chip chip-dark-accent-soft"></span>
+            </span>
+            <span class="swatch-text">
+              <span class="token">--accent-soft</span>
+              <span class="hex">Lyst #e8e5fc</span>
+              <span class="hex">Mørkt #2a2752</span>
+            </span>
+          </li>
+          <li class="swatch">
+            <span class="chips" aria-hidden="true">
+              <span class="chip chip-light-good"></span>
+              <span class="chip chip-dark-good"></span>
+            </span>
+            <span class="swatch-text">
+              <span class="token">--good</span>
+              <span class="hex">Lyst #1d6b45</span>
+              <span class="hex">Mørkt #7bd8a4</span>
+            </span>
+          </li>
+          <li class="swatch">
+            <span class="chips" aria-hidden="true">
+              <span class="chip chip-light-good-soft"></span>
+              <span class="chip chip-dark-good-soft"></span>
+            </span>
+            <span class="swatch-text">
+              <span class="token">--good-soft</span>
+              <span class="hex">Lyst #e0f2e8</span>
+              <span class="hex">Mørkt #173426</span>
+            </span>
+          </li>
+          <li class="swatch">
+            <span class="chips" aria-hidden="true">
+              <span class="chip chip-light-bad"></span>
+              <span class="chip chip-dark-bad"></span>
+            </span>
+            <span class="swatch-text">
+              <span class="token">--bad</span>
+              <span class="hex">Lyst #b42335</span>
+              <span class="hex">Mørkt #ff8d9c</span>
+            </span>
+          </li>
+          <li class="swatch">
+            <span class="chips" aria-hidden="true">
+              <span class="chip chip-light-bad-soft"></span>
+              <span class="chip chip-dark-bad-soft"></span>
+            </span>
+            <span class="swatch-text">
+              <span class="token">--bad-soft</span>
+              <span class="hex">Lyst #fbe4e7</span>
+              <span class="hex">Mørkt #3c1b23</span>
+            </span>
+          </li>
+          <li class="swatch">
+            <span class="chips" aria-hidden="true">
+              <span class="chip chip-light-mid"></span>
+              <span class="chip chip-dark-mid"></span>
+            </span>
+            <span class="swatch-text">
+              <span class="token">--mid</span>
+              <span class="hex">Lyst #8a5100</span>
+              <span class="hex">Mørkt #f3c06b</span>
+            </span>
+          </li>
+          <li class="swatch">
+            <span class="chips" aria-hidden="true">
+              <span class="chip chip-light-domain"></span>
+              <span class="chip chip-dark-domain"></span>
+            </span>
+            <span class="swatch-text">
+              <span class="token">--domain</span>
+              <span class="hex">Lyst #575a72</span>
+              <span class="hex">Mørkt #a4a8c0</span>
+            </span>
+          </li>
+          </ul>
+        </section>
+
+        <section aria-labelledby="typografi">
+          <h2 id="typografi">Typografi</h2>
+          <p class="type-sample type-body">IBM Plex Sans, vekt 400. Skriftprøve: æ, ø, å og ÆØÅ.</p>
+          <p class="type-sample type-title">IBM Plex Sans, vekt 560. Titler bruker denne vekten.</p>
+          <p class="type-sample type-small">Dempet tekst i 0.875rem, samme størrelse som beskrivelse og domene.</p>
+          <p class="type-sample type-mono">--mono: ui-monospace, SFMono-Regular, Cascadia Mono, Menlo, Consolas.</p>
+          <p class="type-sample type-plex-mono">IBM Plex Mono, vekt 400 og 560. Filen ligger i repoet. Variabelen --mono peker fortsatt på systemstakken.</p>
+        </section>
+
+        <section aria-labelledby="form">
+          <h2 id="form">Radius og skygge</h2>
+          <div class="specimens">
+            <figure class="specimen">
+              <div class="specimen-box"></div>
+              <figcaption>Radius 20px. Høyden er kortets minsteverdi fra 640px.</figcaption>
+            </figure>
+            <figure class="specimen">
+              <div class="specimen-box specimen-shadow"></div>
+              <figcaption>Skygge, aktivt tema.</figcaption>
+            </figure>
+            <figure class="specimen">
+              <div class="specimen-box specimen-lift"></div>
+              <figcaption>Skygge-løft, aktivt tema.</figcaption>
+            </figure>
+          </div>
+        </section>
+
+      <section aria-labelledby="primitive">
+        <h2 id="primitive">Primitive tokens</h2>
+        <p class="note">Rå Skumring-verdier, uten mening. Ingen 50–900-skala, derfor brukes de eksisterende navnene. Ikke legg til nye farger her.</p>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th scope="col">Token</th><th scope="col">Verdi</th></tr>
+            </thead>
+            <tbody>
+            <tr><th scope="row"><code>themeName</code></th><td><code>Skumring</code></td></tr>
+            <tr><th scope="row"><code>color.light.bg</code></th><td><code>#f5f5fa</code></td></tr>
+            <tr><th scope="row"><code>color.light.surface</code></th><td><code>#ffffff</code></td></tr>
+            <tr><th scope="row"><code>color.light.surface-2</code></th><td><code>#ecebf5</code></td></tr>
+            <tr><th scope="row"><code>color.light.text</code></th><td><code>#191a2e</code></td></tr>
+            <tr><th scope="row"><code>color.light.muted</code></th><td><code>#575a72</code></td></tr>
+            <tr><th scope="row"><code>color.light.border</code></th><td><code>#868aa3</code></td></tr>
+            <tr><th scope="row"><code>color.light.accent</code></th><td><code>#5a4bd1</code></td></tr>
+            <tr><th scope="row"><code>color.light.accent-text</code></th><td><code>#ffffff</code></td></tr>
+            <tr><th scope="row"><code>color.light.accent-soft</code></th><td><code>#e8e5fc</code></td></tr>
+            <tr><th scope="row"><code>color.light.good</code></th><td><code>#1d6b45</code></td></tr>
+            <tr><th scope="row"><code>color.light.good-soft</code></th><td><code>#e0f2e8</code></td></tr>
+            <tr><th scope="row"><code>color.light.bad</code></th><td><code>#b42335</code></td></tr>
+            <tr><th scope="row"><code>color.light.bad-soft</code></th><td><code>#fbe4e7</code></td></tr>
+            <tr><th scope="row"><code>color.light.mid</code></th><td><code>#8a5100</code></td></tr>
+            <tr><th scope="row"><code>color.dark.bg</code></th><td><code>#11131c</code></td></tr>
+            <tr><th scope="row"><code>color.dark.surface</code></th><td><code>#181b27</code></td></tr>
+            <tr><th scope="row"><code>color.dark.surface-2</code></th><td><code>#212534</code></td></tr>
+            <tr><th scope="row"><code>color.dark.text</code></th><td><code>#e8e9f3</code></td></tr>
+            <tr><th scope="row"><code>color.dark.muted</code></th><td><code>#a4a8c0</code></td></tr>
+            <tr><th scope="row"><code>color.dark.border</code></th><td><code>#666b8a</code></td></tr>
+            <tr><th scope="row"><code>color.dark.accent</code></th><td><code>#a9a2ff</code></td></tr>
+            <tr><th scope="row"><code>color.dark.accent-text</code></th><td><code>#16123d</code></td></tr>
+            <tr><th scope="row"><code>color.dark.accent-soft</code></th><td><code>#2a2752</code></td></tr>
+            <tr><th scope="row"><code>color.dark.good</code></th><td><code>#7bd8a4</code></td></tr>
+            <tr><th scope="row"><code>color.dark.good-soft</code></th><td><code>#173426</code></td></tr>
+            <tr><th scope="row"><code>color.dark.bad</code></th><td><code>#ff8d9c</code></td></tr>
+            <tr><th scope="row"><code>color.dark.bad-soft</code></th><td><code>#3c1b23</code></td></tr>
+            <tr><th scope="row"><code>color.dark.mid</code></th><td><code>#f3c06b</code></td></tr>
+            <tr><th scope="row"><code>fontFamily.sans</code></th><td><code>&quot;IBM Plex Sans&quot;, system-ui, -apple-system, &quot;Segoe UI&quot;, Roboto, sans-serif</code></td></tr>
+            <tr><th scope="row"><code>fontFamily.sansWimFm</code></th><td><code>var(--font-ibm-plex-sans), &quot;IBM Plex Sans&quot;, system-ui, -apple-system, &quot;Segoe UI&quot;, Roboto, sans-serif</code></td></tr>
+            <tr><th scope="row"><code>fontFamily.mono</code></th><td><code>ui-monospace, &quot;SFMono-Regular&quot;, &quot;Cascadia Mono&quot;, Menlo, Consolas, monospace</code></td></tr>
+            <tr><th scope="row"><code>fontDisplay</code></th><td><code>swap</code></td></tr>
+            <tr><th scope="row"><code>fontWeight.regular</code></th><td><code>400</code></td></tr>
+            <tr><th scope="row"><code>fontWeight.medium</code></th><td><code>560</code></td></tr>
+            <tr><th scope="row"><code>fontSize.sm</code></th><td><code>0.875rem</code></td></tr>
+            <tr><th scope="row"><code>fontSize.md</code></th><td><code>1rem</code></td></tr>
+            <tr><th scope="row"><code>fontSize.panel-title</code></th><td><code>1.15rem</code></td></tr>
+            <tr><th scope="row"><code>lineHeight.tight</code></th><td><code>1.15</code></td></tr>
+            <tr><th scope="row"><code>lineHeight.title</code></th><td><code>1.2</code></td></tr>
+            <tr><th scope="row"><code>lineHeight.snug</code></th><td><code>1.35</code></td></tr>
+            <tr><th scope="row"><code>lineHeight.body</code></th><td><code>1.5</code></td></tr>
+            <tr><th scope="row"><code>letterSpacing.tight</code></th><td><code>-0.03em</code></td></tr>
+            <tr><th scope="row"><code>radius.lg</code></th><td><code>20px</code></td></tr>
+            <tr><th scope="row"><code>borderWidth.default</code></th><td><code>1px</code></td></tr>
+            <tr><th scope="row"><code>borderWidth.strong</code></th><td><code>2px</code></td></tr>
+            <tr><th scope="row"><code>shadow.light</code></th><td><code>0 1px 2px rgb(25 26 46 / 0.06)</code></td></tr>
+            <tr><th scope="row"><code>shadow.dark</code></th><td><code>0 1px 2px rgb(0 0 0 / 0.35)</code></td></tr>
+            <tr><th scope="row"><code>shadowLift.light</code></th><td><code>0 2px 6px rgb(25 26 46 / 0.05), 0 12px 32px rgb(25 26 46 / 0.08)</code></td></tr>
+            <tr><th scope="row"><code>shadowLift.dark</code></th><td><code>0 2px 6px rgb(0 0 0 / 0.3), 0 12px 32px rgb(0 0 0 / 0.35)</code></td></tr>
+            <tr><th scope="row"><code>space.2</code></th><td><code>2px</code></td></tr>
+            <tr><th scope="row"><code>space.3</code></th><td><code>3px</code></td></tr>
+            <tr><th scope="row"><code>space.8</code></th><td><code>8px</code></td></tr>
+            <tr><th scope="row"><code>space.16</code></th><td><code>16px</code></td></tr>
+            <tr><th scope="row"><code>space.20</code></th><td><code>20px</code></td></tr>
+            <tr><th scope="row"><code>space.page-gap-sm</code></th><td><code>1.5rem</code></td></tr>
+            <tr><th scope="row"><code>space.page-gap-lg</code></th><td><code>2rem</code></td></tr>
+            <tr><th scope="row"><code>space.page-block-sm</code></th><td><code>1.25rem 2.5rem</code></td></tr>
+            <tr><th scope="row"><code>space.page-block-lg</code></th><td><code>2rem 3.5rem</code></td></tr>
+            <tr><th scope="row"><code>space.page-inline-sm</code></th><td><code>2rem</code></td></tr>
+            <tr><th scope="row"><code>space.page-inline-lg</code></th><td><code>4rem</code></td></tr>
+            <tr><th scope="row"><code>size.page</code></th><td><code>68rem</code></td></tr>
+            <tr><th scope="row"><code>size.maxw</code></th><td><code>860px</code></td></tr>
+            <tr><th scope="row"><code>size.maxw-portal</code></th><td><code>900px</code></td></tr>
+            <tr><th scope="row"><code>size.card-min-width</code></th><td><code>16.5rem</code></td></tr>
+            <tr><th scope="row"><code>size.card-min-h</code></th><td><code>8.75rem</code></td></tr>
+            <tr><th scope="row"><code>size.lede-max</code></th><td><code>38rem</code></td></tr>
+            <tr><th scope="row"><code>breakpoint.card-min-h</code></th><td><code>640px</code></td></tr>
+            <tr><th scope="row"><code>breakpoint.page</code></th><td><code>800px</code></td></tr>
+            <tr><th scope="row"><code>breakpoint.panel</code></th><td><code>960px</code></td></tr>
+            <tr><th scope="row"><code>motion.duration</code></th><td><code>160ms</code></td></tr>
+            <tr><th scope="row"><code>motion.easing</code></th><td><code>cubic-bezier(0.2, 0.7, 0.2, 1)</code></td></tr>
+            <tr><th scope="row"><code>motion.hover-lift</code></th><td><code>-2px</code></td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+        <section aria-labelledby="semantisk">
+          <h2 id="semantisk">Semantiske tokens</h2>
+          <p class="note">Semantiske alias til primitivene. Lys og mørk settes med prefers-color-scheme. Domenetekst på kort er bevisst den samme som muted.</p>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr><th scope="col">Token</th><th scope="col">Kilde</th><th scope="col">Verdi</th></tr>
+              </thead>
+              <tbody>
+            <tr><th scope="row"><code>color.bg</code></th><td><code>{color.light.bg} | {color.dark.bg}</code></td><td><code>#f5f5fa / #11131c</code></td></tr>
+            <tr><th scope="row"><code>color.surface</code></th><td><code>{color.light.surface} | {color.dark.surface}</code></td><td><code>#ffffff / #181b27</code></td></tr>
+            <tr><th scope="row"><code>color.surface-2</code></th><td><code>{color.light.surface-2} | {color.dark.surface-2}</code></td><td><code>#ecebf5 / #212534</code></td></tr>
+            <tr><th scope="row"><code>color.text</code></th><td><code>{color.light.text} | {color.dark.text}</code></td><td><code>#191a2e / #e8e9f3</code></td></tr>
+            <tr><th scope="row"><code>color.muted</code></th><td><code>{color.light.muted} | {color.dark.muted}</code></td><td><code>#575a72 / #a4a8c0</code></td></tr>
+            <tr><th scope="row"><code>color.border</code></th><td><code>{color.light.border} | {color.dark.border}</code></td><td><code>#868aa3 / #666b8a</code></td></tr>
+            <tr><th scope="row"><code>color.accent</code></th><td><code>{color.light.accent} | {color.dark.accent}</code></td><td><code>#5a4bd1 / #a9a2ff</code></td></tr>
+            <tr><th scope="row"><code>color.accent-text</code></th><td><code>{color.light.accent-text} | {color.dark.accent-text}</code></td><td><code>#ffffff / #16123d</code></td></tr>
+            <tr><th scope="row"><code>color.accent-soft</code></th><td><code>{color.light.accent-soft} | {color.dark.accent-soft}</code></td><td><code>#e8e5fc / #2a2752</code></td></tr>
+            <tr><th scope="row"><code>color.good</code></th><td><code>{color.light.good} | {color.dark.good}</code></td><td><code>#1d6b45 / #7bd8a4</code></td></tr>
+            <tr><th scope="row"><code>color.good-soft</code></th><td><code>{color.light.good-soft} | {color.dark.good-soft}</code></td><td><code>#e0f2e8 / #173426</code></td></tr>
+            <tr><th scope="row"><code>color.bad</code></th><td><code>{color.light.bad} | {color.dark.bad}</code></td><td><code>#b42335 / #ff8d9c</code></td></tr>
+            <tr><th scope="row"><code>color.bad-soft</code></th><td><code>{color.light.bad-soft} | {color.dark.bad-soft}</code></td><td><code>#fbe4e7 / #3c1b23</code></td></tr>
+            <tr><th scope="row"><code>color.mid</code></th><td><code>{color.light.mid} | {color.dark.mid}</code></td><td><code>#8a5100 / #f3c06b</code></td></tr>
+            <tr><th scope="row"><code>color.domain</code></th><td><code>{color.muted}</code></td><td><code>#575a72 / #a4a8c0</code></td></tr>
+            <tr><th scope="row"><code>font.sans</code></th><td><code>{fontFamily.sans}</code></td><td><code>&quot;IBM Plex Sans&quot;, system-ui, -apple-system, &quot;Segoe UI&quot;, Roboto, sans-serif</code></td></tr>
+            <tr><th scope="row"><code>font.mono</code></th><td><code>{fontFamily.mono}</code></td><td><code>ui-monospace, &quot;SFMono-Regular&quot;, &quot;Cascadia Mono&quot;, Menlo, Consolas, monospace</code></td></tr>
+            <tr><th scope="row"><code>font.display</code></th><td><code>{fontDisplay}</code></td><td><code>swap</code></td></tr>
+            <tr><th scope="row"><code>font.weight-body</code></th><td><code>{fontWeight.regular}</code></td><td><code>400</code></td></tr>
+            <tr><th scope="row"><code>font.weight-title</code></th><td><code>{fontWeight.medium}</code></td><td><code>560</code></td></tr>
+            <tr><th scope="row"><code>radius</code></th><td><code>{radius.lg}</code></td><td><code>20px</code></td></tr>
+            <tr><th scope="row"><code>shadow</code></th><td><code>{shadow.light} | {shadow.dark}</code></td><td><code>0 1px 2px rgb(25 26 46 / 0.06) / 0 1px 2px rgb(0 0 0 / 0.35)</code></td></tr>
+            <tr><th scope="row"><code>shadow-lift</code></th><td><code>{shadowLift.light} | {shadowLift.dark}</code></td><td><code>0 2px 6px rgb(25 26 46 / 0.05), 0 12px 32px rgb(25 26 46 / 0.08) / 0 2px 6px rgb(0 0 0 / 0.3), 0 12px 32px rgb(0 0 0 / 0.35)</code></td></tr>
+            <tr><th scope="row"><code>border-width</code></th><td><code>{borderWidth.default}</code></td><td><code>1px</code></td></tr>
+            <tr><th scope="row"><code>border-width-strong</code></th><td><code>{borderWidth.strong}</code></td><td><code>2px</code></td></tr>
+            <tr><th scope="row"><code>border-width-portal</code></th><td><code>{borderWidth.strong}</code></td><td><code>2px</code></td></tr>
+            <tr><th scope="row"><code>size.page</code></th><td><code>{size.page}</code></td><td><code>{size.page}</code></td></tr>
+            <tr><th scope="row"><code>size.maxw</code></th><td><code>{size.maxw}</code></td><td><code>{size.maxw}</code></td></tr>
+            <tr><th scope="row"><code>size.maxw-portal</code></th><td><code>{size.maxw-portal}</code></td><td><code>{size.maxw-portal}</code></td></tr>
+            <tr><th scope="row"><code>focus.width</code></th><td><code>2px</code></td><td><code>2px</code></td></tr>
+            <tr><th scope="row"><code>focus.offset</code></th><td><code>3px</code></td><td><code>3px</code></td></tr>
+            <tr><th scope="row"><code>focus.color</code></th><td><code>{color.accent}</code></td><td><code>#5a4bd1 / #a9a2ff</code></td></tr>
+            <tr><th scope="row"><code>contrast.text-aa</code></th><td><code>4.5</code></td><td><code>4.5</code></td></tr>
+            <tr><th scope="row"><code>contrast.ui-3</code></th><td><code>3.0</code></td><td><code>3.0</code></td></tr>
+            <tr><th scope="row"><code>contrast.notes</code></th><td><code>Domene, lyst: #575a72 på #ecebf5 = 5,71:1 · Domene, mørkt: #a4a8c0 på #212534 = 6,48:1 · --border på --surface-2 er under 3:1 (2,88 lyst, 2,93 mørkt). Hårstreker skal tegnes på --bg eller --surface, ikke på --surface-2.</code></td><td><code>Domene, lyst: #575a72 på #ecebf5 = 5,71:1 · Domene, mørkt: #a4a8c0 på #212534 = 6,48:1 · --border på --surface-2 er under 3:1 (2,88 lyst, 2,93 mørkt). Hårstreker skal tegnes på --bg eller --surface, ikke på --surface-2.</code></td></tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+      <section aria-labelledby="komponent">
+        <h2 id="komponent">Komponent-tokens</h2>
+        <p class="note">Komponentmål for .panel, .cards og .card. Étt felles kort, ingen portal-variant. Værscenen er ikke med; den blir værende i sidens egen CSS.</p>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th scope="col">Token</th><th scope="col">Verdi</th></tr>
+            </thead>
+            <tbody>
+            <tr><th scope="row"><code>panel.background</code></th><td><code>radial-gradient(120% 140% at 0% 0%, var(--accent-soft) 0%, transparent 55%), var(--surface)</code></td></tr>
+            <tr><th scope="row"><code>panel.border</code></th><td><code>{border-width} solid {color.border}</code></td></tr>
+            <tr><th scope="row"><code>panel.radius</code></th><td><code>{radius}</code></td></tr>
+            <tr><th scope="row"><code>panel.shadow</code></th><td><code>{shadow}</code></td></tr>
+            <tr><th scope="row"><code>panel.padding</code></th><td><code>2rem 1rem</code></td></tr>
+            <tr><th scope="row"><code>panel.padding-from-960</code></th><td><code>3rem 2rem</code></td></tr>
+            <tr><th scope="row"><code>panel.title-size</code></th><td><code>{fontSize.panel-title}</code></td></tr>
+            <tr><th scope="row"><code>panel.css-class</code></th><td><code>panel</code></td></tr>
+            <tr><th scope="row"><code>cards.display</code></th><td><code>grid</code></td></tr>
+            <tr><th scope="row"><code>cards.columns</code></th><td><code>repeat(auto-fit, minmax(min(100%, 16.5rem), 1fr))</code></td></tr>
+            <tr><th scope="row"><code>cards.align</code></th><td><code>stretch</code></td></tr>
+            <tr><th scope="row"><code>cards.gap</code></th><td><code>16px</code></td></tr>
+            <tr><th scope="row"><code>cards.margin</code></th><td><code>16px 0 0</code></td></tr>
+            <tr><th scope="row"><code>cards.padding</code></th><td><code>0</code></td></tr>
+            <tr><th scope="row"><code>cards.css-class</code></th><td><code>cards</code></td></tr>
+            <tr><th scope="row"><code>card.css-class</code></th><td><code>card</code></td></tr>
+            <tr><th scope="row"><code>card.display</code></th><td><code>flex</code></td></tr>
+            <tr><th scope="row"><code>card.direction</code></th><td><code>column</code></td></tr>
+            <tr><th scope="row"><code>card.align</code></th><td><code>flex-start</code></td></tr>
+            <tr><th scope="row"><code>card.gap</code></th><td><code>8px</code></td></tr>
+            <tr><th scope="row"><code>card.padding</code></th><td><code>20px</code></td></tr>
+            <tr><th scope="row"><code>card.radius</code></th><td><code>{radius}</code></td></tr>
+            <tr><th scope="row"><code>card.background</code></th><td><code>var(--surface-2)</code></td></tr>
+            <tr><th scope="row"><code>card.color</code></th><td><code>var(--text)</code></td></tr>
+            <tr><th scope="row"><code>card.text-decoration</code></th><td><code>none</code></td></tr>
+            <tr><th scope="row"><code>card.min-height.default</code></th><td><code>0px</code></td></tr>
+            <tr><th scope="row"><code>card.min-height.from-640</code></th><td><code>8.75rem</code></td></tr>
+            <tr><th scope="row"><code>card.title.font-size</code></th><td><code>1rem</code></td></tr>
+            <tr><th scope="row"><code>card.title.font-weight</code></th><td><code>{fontWeight.medium}</code></td></tr>
+            <tr><th scope="row"><code>card.title.letter-spacing</code></th><td><code>{letterSpacing.tight}</code></td></tr>
+            <tr><th scope="row"><code>card.title.line-height</code></th><td><code>1.2</code></td></tr>
+            <tr><th scope="row"><code>card.title.css-selector</code></th><td><code>.card h3</code></td></tr>
+            <tr><th scope="row"><code>card.summary.color</code></th><td><code>var(--muted)</code></td></tr>
+            <tr><th scope="row"><code>card.summary.font-size</code></th><td><code>0.875rem</code></td></tr>
+            <tr><th scope="row"><code>card.summary.line-height</code></th><td><code>1.35</code></td></tr>
+            <tr><th scope="row"><code>card.summary.css-class</code></th><td><code>summary</code></td></tr>
+            <tr><th scope="row"><code>card.domain.color</code></th><td><code>var(--muted)</code></td></tr>
+            <tr><th scope="row"><code>card.domain.font-size</code></th><td><code>0.875rem</code></td></tr>
+            <tr><th scope="row"><code>card.domain.font-weight</code></th><td><code>400</code></td></tr>
+            <tr><th scope="row"><code>card.domain.line-height</code></th><td><code>1.35</code></td></tr>
+            <tr><th scope="row"><code>card.domain.text-decoration</code></th><td><code>none</code></td></tr>
+            <tr><th scope="row"><code>card.domain.placement</code></th><td><code>rett under beskrivelsen, ikke skjøvet til bunnen</code></td></tr>
+            <tr><th scope="row"><code>card.domain.css-class</code></th><td><code>url</code></td></tr>
+            <tr><th scope="row"><code>card.domain.contrast.light.fg</code></th><td><code>#575a72</code></td></tr>
+            <tr><th scope="row"><code>card.domain.contrast.light.bg</code></th><td><code>#ecebf5</code></td></tr>
+            <tr><th scope="row"><code>card.domain.contrast.light.ratio</code></th><td><code>5.71</code></td></tr>
+            <tr><th scope="row"><code>card.domain.contrast.dark.fg</code></th><td><code>#a4a8c0</code></td></tr>
+            <tr><th scope="row"><code>card.domain.contrast.dark.bg</code></th><td><code>#212534</code></td></tr>
+            <tr><th scope="row"><code>card.domain.contrast.dark.ratio</code></th><td><code>6.48</code></td></tr>
+            <tr><th scope="row"><code>card.hover.background</code></th><td><code>var(--surface)</code></td></tr>
+            <tr><th scope="row"><code>card.hover.transform</code></th><td><code>translateY(-2px)</code></td></tr>
+            <tr><th scope="row"><code>card.hover.box-shadow</code></th><td><code>0 0 0 1px var(--accent), var(--shadow-lift)</code></td></tr>
+            <tr><th scope="row"><code>card.hover.transition</code></th><td><code>transform, background-color, box-shadow; 160ms cubic-bezier(0.2, 0.7, 0.2, 1)</code></td></tr>
+            <tr><th scope="row"><code>card.focus-visible.outline</code></th><td><code>3px solid var(--accent)</code></td></tr>
+            <tr><th scope="row"><code>card.focus-visible.outline-offset</code></th><td><code>3px</code></td></tr>
+            <tr><th scope="row"><code>card.reduced-motion.transition</code></th><td><code>none</code></td></tr>
+            <tr><th scope="row"><code>card.reduced-motion.hover-transform</code></th><td><code>none</code></td></tr>
+            <tr><th scope="row"><code>card.accessibility</code></th><td><code>Hele kortet er én lenke med synlig fokusring og tilgjengelig navn som inneholder tittel og domene.</code></td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+      </div>
+    </main>
+    <footer class="wrap">
+      <p>IBM Plex Sans og IBM Plex Mono er lisensiert under <a href="../fonts/OFL.txt">SIL Open Font License</a>. Koden i repoet er MIT. Tema-CSS har ingen @font-face.</p>
+    </footer>
+  </body>
+</html>
