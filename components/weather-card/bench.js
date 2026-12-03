@@ -81,24 +81,23 @@ async function measure() {
   await wait(600);
   const debug = globalThis.__wimWeatherDebug;
   const files = await Promise.all([
-    fileSize("vendor/three@0.187.0/three.module.min.js"),
     fileSize("wim-weather-card.js"),
+    fileSize("gl-quad.js"),
     fileSize("weather-data.js"),
     fileSize("fps-gate.js"),
     fileSize("wim-weather-card.css"),
   ]);
-  const cardBytes = files.slice(1).reduce((sum, file) => sum + file.raw, 0);
-  const cardGzip = files.slice(1).reduce((sum, file) => sum + file.gzip, 0);
+  const cardBytes = files.reduce((sum, file) => sum + file.raw, 0);
+  const cardGzip = files.reduce((sum, file) => sum + file.gzip, 0);
   const sample = await sampleFrames();
-  const resources = performance.getEntriesByType("resource").filter((entry) => entry.name.includes("three.module"));
   const lines = [
     "Tallene under er fra denne nettleseren. En virtuell maskin er ikke en vanlig laptop.",
     "Gzip her er CompressionStream, ikke gzip -9. README har gzip -9.",
+    "Renderer er rå WebGL1. Three.js er ikke med.",
     "",
-    `Three.js r${debug.revision || "?"}. import() startet ${debug.threeLoads} gang(er). Ressursoppføringer for fila: ${resources.length} (nettleseren kan føre samme import både som script og fetch).`,
-    `Three.js rå / gzip: ${kb(files[0].raw)} / ${kb(files[0].gzip)}`,
+    `Presisjon: ${debug.precision || "ukjent"}.`,
     `Kortkode rå / gzip (js + css, sum): ${kb(cardBytes)} / ${kb(cardGzip)}`,
-    ...files.slice(1).map((file) => `  ${file.url}: gzip ${kb(file.gzip)}`),
+    ...files.map((file) => `  ${file.url}: gzip ${kb(file.gzip)}`),
     "",
     ...timingLines(),
     "",
@@ -111,16 +110,16 @@ async function measure() {
       ? `JS i renderløkken, snitt: ${sample.jsMean.toFixed(2)} ms/ramme (${((sample.jsMean / sample.frameMean) * 100).toFixed(0)} % av frametiden). Dette er ikke hele CPU-en.`
       : "JS-tid: ikke målt.",
     sample.gpuMean != null
-      ? `GPU-tid per kortrender (EXT_disjoint_timer_query_webgl2), snitt: ${sample.gpuMean.toFixed(2)} ms. Utvalg: ${sample.gpu.length}.`
+      ? `GPU-tid per kortrender (EXT_disjoint_timer_query), snitt: ${sample.gpuMean.toFixed(2)} ms. Utvalg: ${sample.gpu.length}.`
       : debug.gpuTimer
         ? `GPU-tid: utvidelsen finnes, men ingen ferdig tid i vinduet (forkastet ${debug.gpuDisjoint}, nullsvar ${debug.gpuZero}).`
-        : "GPU-tid: EXT_disjoint_timer_query_webgl2 er ikke tilgjengelig i denne nettleseren.",
+        : "GPU-tid: EXT_disjoint_timer_query er ikke tilgjengelig i denne nettleseren.",
     "",
     "Kort utenfor skjermen tegnes ikke i løkken. Det nederste kortet ligger under en lang avstand og skal ikke telle som synlig før du blar dit.",
   ];
   rapport.textContent = lines.join("\n");
   button.disabled = false;
-  return { debug, sample, files, resources: resources.length };
+  return { debug, sample, files };
 }
 
 button.addEventListener("click", () => {

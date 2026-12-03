@@ -1,6 +1,6 @@
 # Prototype: `<wim-weather-card>`
 
-Utkast av værkortet som webkomponent. Teksten ligger i lys DOM. Three.js er et valgfritt bakgrunnslag. Prototypen bruker 0x2a-theme 0.1.0 (`dist/0x2a.css`) og endrer verken tokens eller den fila.
+Utkast av værkortet som webkomponent. Teksten ligger i lys DOM. Bakgrunnen er en rå WebGL1-shader, uten Three.js. Prototypen bruker 0x2a-theme 0.1.0 (`dist/0x2a.css`) og endrer verken tokens eller den fila.
 
 Dette er ikke en pakke og ikke en release. Ingen stedsnavn, koordinater eller interne vertsnavn. Demo-lenker peker på `example.org`.
 
@@ -23,9 +23,9 @@ Bytt mellom lyst og mørkt sidetema i nettleseren. Selve været har eget lys, s�
 
 `<wim-weather-card>` er ett custom element. Hele kortet er én lenke, med tilgjengelig navn og synlig fokusring (3 px aksent, offset 3 px, fra temaet).
 
-Uten JavaScript er innholdet vanlig HTML: tittel, temperatur, beskrivelse, grått domene rett under beskrivelsen, og tidspunkt. Himmel kommer fra CSS. Uten WebGL, ved `prefers-reduced-motion: reduce`, ved `saveData`, eller når økten er låst til reserven, tegnes en SVG. Three.js lastes ikke i de tilfellene. Lav FPS etter 2,5 s oppvarming, et snitt under 30 i 4 s, låser statisk SVG for resten av økten. Tapt WebGL-kontekst gjør det samme. Det er ingen vei tilbake til shaderen i samme økt.
+Uten JavaScript er innholdet vanlig HTML: tittel, temperatur, beskrivelse, grått domene rett under beskrivelsen, og tidspunkt. Himmel kommer fra CSS. Uten WebGL1, ved `prefers-reduced-motion: reduce`, ved `saveData`, eller når økten er låst til reserven, tegnes en SVG. Lav FPS etter 2,5 s oppvarming, et snitt under 30 i 4 s, låser statisk SVG for resten av økten. Tapt WebGL-kontekst gjør det samme. Det er ingen vei tilbake til shaderen i samme økt.
 
-Med WebGL og bevegelse tillatt lastes Three.js **én gang** med dynamisk `import()` fra den lokale fila. Det er ingen CDN og ingen bygging av siden. Scenen er bare bakgrunn (`aria-hidden`), bak en scrim, bak teksten.
+Med WebGL1 og bevegelse tillatt tegnes ett fullskjerms-kvad. Det er ingen CDN, ingen Three.js og ingen bygging av siden. Fragmentet er GLSL ES 1.00. `highp` brukes når kortet har det, ellers `mediump`. Scenen er bare bakgrunn (`aria-hidden`), bak en scrim, bak teksten.
 
 Én delt WebGL-renderer tegner ett fullskjerms-kvad og blitter resultatet til hvert korts eget canvas. Kort utenfor skjermen pauseres med `IntersectionObserver`. Skjult fane pauseres med `visibilitychange`. `disconnectedCallback` kobler fra observatøren og kaster rendereren når siste WebGL-kort er borte.
 
@@ -49,7 +49,7 @@ components/weather-card/
   demo.css
   fixtures/now.json
   fixtures/unavailable.json
-  vendor/three@0.187.0/   lokal Three.js, se mappens README
+  gl-quad.js              rå WebGL1-kvad, uten Three.js
 ```
 
 ## Datakontrakt
@@ -95,19 +95,9 @@ Et kort kan stå ferdig i HTML, slik at det kan leses før skriptet kjører:
 
 Skriptet oppdaterer teksten fra attributtene eller fra `src`. Det finner lenken som allerede ligger der.
 
-## Three.js
+## WebGL
 
-Versjon **0.187.0** (REVISION 187), MIT. Pakken publiserer ikke én minifisert modulfil. `vendor/three@0.187.0/three.module.min.js` er `build/three.module.js` og `build/three.core.js` samlet med esbuild 0.24.2:
-
-```bash
-esbuild build/three.module.js --bundle --format=esm --minify --legal-comments=inline --outfile=three.module.min.js
-```
-
-sha256 (`sha256sum`):
-
-```
-e0df03ddbddcf65926df5b79a04724d1a05af235d6af8b4113767f9107a8c233  three.module.min.js
-```
+Ett delt WebGL1-kvad i `gl-quad.js`. Fragmentet er det samme GLSL ES 1.00-programmet som før. Three.js er fjernet. Før byttet var Three.js 748 829 byte rå og 189 462 byte gzip -9 (189,5 kB).
 
 ## Målinger
 
@@ -115,15 +105,17 @@ Gzip under er `gzip -9` (`gzip.compress` nivå 9). Målesiden bruker `Compressio
 
 | Fil | Rå | gzip -9 |
 | --- | ---: | ---: |
-| `vendor/three@0.187.0/three.module.min.js` | 748 829 byte (748,8 kB) | 189 462 byte (189,5 kB) |
-| `wim-weather-card.js` | 33 869 byte | 9 809 byte (9,8 kB) |
+| `wim-weather-card.js` | 31 748 byte | 9 147 byte (9,1 kB) |
+| `gl-quad.js` | 4 280 byte | 1 604 byte (1,6 kB) |
 | `weather-data.js` | 8 638 byte | 2 825 byte (2,8 kB) |
 | `fps-gate.js` | 1 135 byte | 555 byte |
 | `wim-weather-card.css` | 8 163 byte | 2 338 byte (2,3 kB) |
-| Kortkode til sammen (js + css, sum av gzip) | 51 805 byte | 15 527 byte (15,5 kB) |
-| Samme filer gzip-et som én blob | | 15 035 byte (15,0 kB) |
+| Kortkode til sammen (js + css, sum av gzip) | 53 964 byte | 16 469 byte (16,5 kB) |
+| Samme filer gzip-et som én blob | | 15 634 byte (15,6 kB) |
 
-Kjørt headless i denne virtuelle maskinen, Chrome med SwiftShader (`ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero)), SwiftShader driver)`). **Dette er ikke en vanlig laptop.** Shaderen kjører på CPU-en i VM-en. Åpne `bench.html` på egen maskin for tall som gjelder den.
+Før rå WebGL var Three.js 189 462 byte gzip -9, og kortkoden 15 527 byte. Til sammen omtrent 205 kB. Etterpå er Three.js borte, og kortkoden er 16,5 kB summert.
+
+Kjørt headless i denne virtuelle maskinen, Chrome med SwiftShader. **Dette er ikke en vanlig laptop.** Render-strengen skrives ikke ut. Åpne `bench.html` på egen maskin for tall som gjelder den. Tabellen under er den eldre Three.js-kjøringen. `?freeze=2` holder shader-tiden stille, til sammenligning.
 
 Målesiden, to synlige kort (klart på dagen, snø om natten) og ett kort utenfor skjermen. Én renderer, ett draw call, `devicePixelRatio` 1, buffer 504 × 180.
 
@@ -136,12 +128,12 @@ Målesiden, to synlige kort (klart på dagen, snø om natten) og ett kort utenfo
 | Frametime, snitt | 16,67 ms |
 | Frametime, p95 | 16,70 ms |
 | JS i renderløkken | 9,83 ms/ramme (59 % av frametiden) |
-| GPU-tid (`EXT_disjoint_timer_query_webgl2`) | utvidelsen finnes ikke i denne nettleseren |
+| GPU-tid (`EXT_disjoint_timer_query`) | utvidelsen brukes ikke her. WebGL1 har `createQueryEXT`, og målesiden lot den stå. |
 | Hovedtråd, omtrent | TaskDuration 1,92 s på 3,01 s vegg, 64 % av én tråd. ScriptDuration 1,84 s. Målt mens de to kortene allerede animerte. |
 
 FPS ligger i 60 fordi `requestAnimationFrame` er låst til oppdateringen. De 10 ms JavaScript per ramme er den reelle kostnaden her: to blit av shaderen. På en laptop med ekte GPU bør JS-tiden falle, og GPU-tiden komme fram på målesiden hvis utvidelsen finnes.
 
-Demoen med alle kortene (første gangs visning, samme VM): FCP 72 ms, tekstmerket 46 ms, scene 219 ms. Three.js-fila kom fra lokal disk på omtrent 6 ms, og `import()` kjørte én gang.
+Demoen med alle kortene på rå WebGL måles på nytt på målesiden. Three.js lastes ikke.
 
 Etter at alle kortene på målesiden ble fjernet, var rendereren borte (`rendererAlive: false`, 0 kort). Det usynlige kortet talte ikke som synlig (2 av 3).
 
@@ -159,7 +151,8 @@ vendor/0x2a-theme@VERSION/
     wim-weather-card.js
     wim-weather-card.css
     weather-data.js
-    vendor/three@0.187.0/
+    gl-quad.js
+    fps-gate.js
     SHA256SUMS
 ```
 

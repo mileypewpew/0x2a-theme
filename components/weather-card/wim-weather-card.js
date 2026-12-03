@@ -1,25 +1,18 @@
 /**
  * <wim-weather-card>
  * Tekst og data ligger i lys DOM. Uten JS er kortet en vanlig lenke.
- * Three.js lastes én gang, og bare når WebGL finnes og bevegelse er tillatt.
+ * WebGL1-kvadet lastes bare når WebGL finnes og bevegelse er tillatt.
  * Ellers brukes SVG-en i samme kort. Én delt renderer. Kort utenfor
  * skjermen og skjult fane tegnes ikke. disconnectedCallback rydder opp.
  */
 
 import { createFpsGate, observeFrame } from "./fps-gate.js";
+import { createQuadRenderer } from "./gl-quad.js";
 import {
   parseWeatherPayload,
   payloadFromFields,
   resolveWeather,
 } from "./weather-data.js";
-
-const THREE_URL = new URL("./vendor/three@0.187.0/three.module.min.js", import.meta.url);
-
-const VERTEX = `
-  void main() {
-    gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
-  }
-`;
 
 const FRAGMENT = `
   uniform float uTime;
@@ -370,6 +363,7 @@ const debug = {
   fps: null,
   downgraded: false,
   sun: false,
+  precision: "",
 };
 globalThis.__wimWeatherDebug = debug;
 
@@ -377,12 +371,7 @@ const records = new Map();
 const fpsGate = createFpsGate();
 const motionMedia = window.matchMedia("(prefers-reduced-motion: reduce)");
 
-let threePromise = null;
 let renderer = null;
-let material = null;
-let geometry = null;
-let threeScene = null;
-let camera = null;
 let bufferW = 0;
 let bufferH = 0;
 let raf = 0;
@@ -395,6 +384,21 @@ let webglOk = null;
 let gpuExt = null;
 let gpuGl = null;
 const gpuPending = [];
+
+let frozenSeconds;
+function frozenTime(now) {
+  if (frozenSeconds === undefined) {
+    frozenSeconds = null;
+    try {
+      const value = new URLSearchParams(location.search).get("freeze");
+      const seconds = Number(value);
+      if (value != null && value !== "" && Number.isFinite(seconds)) frozenSeconds = seconds;
+    } catch {
+      /* ingen location */
+    }
+  }
+  return frozenSeconds == null ? now * 0.001 : frozenSeconds;
+}
 
 function motionAllowed() {
   return !motionMedia.matches;
@@ -435,29 +439,13 @@ function detectWebGL() {
   if (webglOk != null) return webglOk;
   try {
     const canvas = document.createElement("canvas");
-    const gl = canvas.getContext("webgl2", { failIfMajorPerformanceCaveat: false })
-      || canvas.getContext("webgl", { failIfMajorPerformanceCaveat: false });
+    const gl = canvas.getContext("webgl", { failIfMajorPerformanceCaveat: false });
     webglOk = Boolean(gl);
     gl?.getExtension("WEBGL_lose_context")?.loseContext();
   } catch {
     webglOk = false;
   }
   return webglOk;
-}
-
-function loadThree() {
-  if (!threePromise) {
-    debug.threeLoads += 1;
-    const url = THREE_URL.href;
-    threePromise = import(url).then((mod) => {
-      debug.revision = String(mod.REVISION ?? "");
-      return mod;
-    }).catch((error) => {
-      threePromise = null;
-      throw error;
-    });
-  }
-  return threePromise;
 }
 
 function syncCounts() {
@@ -539,7 +527,7 @@ function pollGpu() {
 }
 
 function paint(rec, now) {
-  if (!renderer || !material || rec.mode !== "webgl" || !rec.canvas || !rec.model) return false;
+  if (!renderer || rec.mode !== "webgl" || !rec.canvas || !rec.model) return false;
   const rect = rec.link.getBoundingClientRect();
   const dpr = Math.min(window.devicePixelRatio || 1, 2);
   debug.dpr = dpr;
@@ -549,45 +537,42 @@ function paint(rec, now) {
   if (bufferW !== w || bufferH !== h) {
     bufferW = w;
     bufferH = h;
-    renderer.setPixelRatio(1);
-    renderer.setSize(w, h, false);
+    renderer.resize(w, h);
     debug.buffer = [w, h];
   }
   const view = rec.model.scene;
-  const uniforms = material.uniforms;
-  uniforms.uTime.value = now * 0.001;
-  uniforms.uRes.value.set(w, h);
-  uniforms.uPeriod.value = periodUniform(view.period);
-  uniforms.uCloud.value = cloudUniform(view.cloudiness);
-  uniforms.uPrecip.value = precipUniform(view.precip);
-  uniforms.uLevel.value = levelUniform(view.precipLevel);
-  uniforms.uTemp.value = rec.model.temp;
-  uniforms.uFog.value = view.fog ? 1 : 0;
-  uniforms.uThunder.value = view.thunder ? 1 : 0;
-  uniforms.uMotion.value = motionAllowed() ? 1 : 0;
   const sun = rec.model.sun;
-  uniforms.uHasSun.value = sun ? 1 : 0;
-  uniforms.uAzimuth.value = sun ? sun.azimuth : 0;
-  uniforms.uElevation.value = sun ? sun.elevation : 0;
   debug.sun = Boolean(sun);
-  renderer.setViewport(0, 0, w, h);
-  renderer.setScissorTest(false);
   let query = null;
   if (gpuExt && gpuGl) {
     query = gpuGl.createQuery();
     gpuGl.beginQuery(gpuExt.TIME_ELAPSED_EXT, query);
   }
-  renderer.render(threeScene, camera);
+  renderer.draw({
+    uTime: frozenTime(now),
+    uRes: [w, h],
+    uPeriod: periodUniform(view.period),
+    uCloud: cloudUniform(view.cloudiness),
+    uPrecip: precipUniform(view.precip),
+    uLevel: levelUniform(view.precipLevel),
+    uTemp: rec.model.temp,
+    uFog: view.fog ? 1 : 0,
+    uThunder: view.thunder ? 1 : 0,
+    uMotion: motionAllowed() ? 1 : 0,
+    uHasSun: sun ? 1 : 0,
+    uAzimuth: sun ? sun.azimuth : 0,
+    uElevation: sun ? sun.elevation : 0,
+  });
   if (query) {
     gpuGl.endQuery(gpuExt.TIME_ELAPSED_EXT);
     gpuPending.push(query);
   }
-  debug.drawCalls = renderer.info.render.calls;
+  debug.drawCalls = 1;
   if (rec.canvas.width !== w || rec.canvas.height !== h) {
     rec.canvas.width = w;
     rec.canvas.height = h;
   }
-  rec.ctx.drawImage(renderer.domElement, 0, 0, w, h);
+  rec.ctx.drawImage(renderer.canvas, 0, 0, w, h);
   if (rec.el.dataset.painted !== "1") {
     rec.el.dataset.painted = "1";
     debug.painted += 1;
@@ -657,19 +642,9 @@ function disposeRenderer() {
   gpuPending.length = 0;
   gpuExt = null;
   gpuGl = null;
-  geometry?.dispose();
-  material?.dispose();
-  if (renderer) {
-    renderer.dispose();
-    const gl = renderer.getContext?.();
-    gl?.getExtension("WEBGL_lose_context")?.loseContext();
-    renderer.domElement?.remove();
-  }
+  renderer?.dispose();
   renderer = null;
-  material = null;
-  geometry = null;
-  threeScene = null;
-  camera = null;
+  debug.loseContext = null;
   bufferW = 0;
   bufferH = 0;
   debug.rendererAlive = false;
@@ -678,63 +653,23 @@ function disposeRenderer() {
   syncCounts();
 }
 
-function ensureRenderer(THREE) {
+function ensureRenderer() {
   if (renderer) return true;
   try {
-    renderer = new THREE.WebGLRenderer({
-      alpha: false,
-      antialias: false,
-      depth: false,
-      stencil: false,
-      powerPreference: "low-power",
-      preserveDrawingBuffer: true,
-      failIfMajorPerformanceCaveat: false,
-    });
+    renderer = createQuadRenderer(FRAGMENT, () => lockSvg("context"));
   } catch {
+    renderer = null;
+  }
+  if (!renderer) {
     webglOk = false;
     return false;
   }
-  renderer.outputColorSpace = THREE.LinearSRGBColorSpace;
-  renderer.toneMapping = THREE.NoToneMapping;
-  renderer.setPixelRatio(1);
-  renderer.setClearColor(0x000000, 1);
-  const gl = renderer.getContext();
-  gpuGl = gl;
-  gpuExt = gl.getExtension("EXT_disjoint_timer_query_webgl2");
+  gpuGl = renderer.gl;
+  gpuExt = gpuGl.getExtension("EXT_disjoint_timer_query");
+  if (typeof gpuGl.createQuery !== "function") gpuExt = null;
   debug.gpuTimer = Boolean(gpuExt);
-  renderer.domElement.addEventListener("webglcontextlost", (event) => {
-    event.preventDefault();
-    lockSvg("context");
-  });
-  geometry = new THREE.PlaneGeometry(2, 2);
-  material = new THREE.ShaderMaterial({
-    vertexShader: VERTEX,
-    fragmentShader: FRAGMENT,
-    depthTest: false,
-    depthWrite: false,
-    toneMapped: false,
-    uniforms: {
-      uTime: { value: 0 },
-      uRes: { value: new THREE.Vector2(1, 1) },
-      uPeriod: { value: 0 },
-      uCloud: { value: 0 },
-      uPrecip: { value: 0 },
-      uLevel: { value: 0 },
-      uTemp: { value: 0 },
-      uFog: { value: 0 },
-      uThunder: { value: 0 },
-      uMotion: { value: 1 },
-      uHasSun: { value: 0 },
-      uAzimuth: { value: 0 },
-      uElevation: { value: 0 },
-    },
-  });
-  const mesh = new THREE.Mesh(geometry, material);
-  mesh.frustumCulled = false;
-  threeScene = new THREE.Scene();
-  threeScene.add(mesh);
-  camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 10);
-  camera.position.z = 1;
+  debug.precision = renderer.precision;
+  debug.loseContext = () => renderer?.gl.getExtension("WEBGL_lose_context")?.loseContext();
   debug.rendererAlive = true;
   bindVisibility();
   return true;
@@ -910,19 +845,12 @@ async function enableWebgl(rec) {
   rec.mode = "pending";
   rec.el.dataset.scene = "pending";
   rec.enabling = (async () => {
-    let THREE;
-    try {
-      THREE = await loadThree();
-    } catch {
-      setMode(rec, "svg");
-      return;
-    }
     if (!rec.el.isConnected || fpsGate.locked || saveDataOn() || !motionAllowed() || !detectWebGL()) {
       if (fpsGate.locked || saveDataOn()) markStatic(rec);
       setMode(rec, "svg");
       return;
     }
-    if (!ensureRenderer(THREE)) {
+    if (!ensureRenderer()) {
       setMode(rec, "svg");
       return;
     }

@@ -1,0 +1,144 @@
+/**
+ * Ett delt WebGL1-kvad. Fragmentet er GLSL ES 1.00.
+ * highp brukes når kortet har det, ellers mediump.
+ * Tapt kontekst meldes opp. Den gjenopprettes ikke her.
+ */
+
+const VERTEX = `
+  attribute vec2 aPos;
+  void main() {
+    gl_Position = vec4(aPos, 0.0, 1.0);
+  }
+`;
+
+const NAMES = [
+  "uTime", "uRes", "uPeriod", "uCloud", "uPrecip", "uLevel",
+  "uTemp", "uFog", "uThunder", "uMotion", "uHasSun", "uAzimuth", "uElevation",
+];
+
+function compile(gl, type, source) {
+  const shader = gl.createShader(type);
+  gl.shaderSource(shader, source);
+  gl.compileShader(shader);
+  if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) {
+    const log = gl.getShaderInfoLog(shader) || "shader";
+    gl.deleteShader(shader);
+    const error = new Error(log);
+    error.shader = true;
+    throw error;
+  }
+  return shader;
+}
+
+function link(gl, vertex, fragment) {
+  const program = gl.createProgram();
+  gl.attachShader(program, vertex);
+  gl.attachShader(program, fragment);
+  gl.bindAttribLocation(program, 0, "aPos");
+  gl.linkProgram(program);
+  gl.deleteShader(vertex);
+  gl.deleteShader(fragment);
+  if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
+    const log = gl.getProgramInfoLog(program) || "program";
+    gl.deleteProgram(program);
+    throw new Error(log);
+  }
+  return program;
+}
+
+function precisionLine(gl, prefer) {
+  if (prefer === "mediump") return "precision mediump float;";
+  const fmt = gl.getShaderPrecisionFormat(gl.FRAGMENT_SHADER, gl.HIGH_FLOAT);
+  if (fmt && fmt.precision > 0) return "precision highp float;";
+  return "precision mediump float;";
+}
+
+export function createQuadRenderer(fragmentSource, onLost) {
+  const canvas = document.createElement("canvas");
+  const gl = canvas.getContext("webgl", {
+    alpha: false,
+    antialias: false,
+    depth: false,
+    stencil: false,
+    premultipliedAlpha: true,
+    preserveDrawingBuffer: true,
+    failIfMajorPerformanceCaveat: false,
+    powerPreference: "low-power",
+  });
+  if (!gl) return null;
+
+  canvas.addEventListener("webglcontextlost", (event) => {
+    event.preventDefault();
+    onLost?.();
+  });
+
+  let precision = "highp";
+  let line = precisionLine(gl, "highp");
+  let program;
+  try {
+    program = link(
+      gl,
+      compile(gl, gl.VERTEX_SHADER, VERTEX),
+      compile(gl, gl.FRAGMENT_SHADER, `${line}\n${fragmentSource}`),
+    );
+  } catch (error) {
+    if (!error.shader || line.startsWith("precision mediump")) throw error;
+    precision = "mediump";
+    line = "precision mediump float;";
+    program = link(
+      gl,
+      compile(gl, gl.VERTEX_SHADER, VERTEX),
+      compile(gl, gl.FRAGMENT_SHADER, `${line}\n${fragmentSource}`),
+    );
+  }
+  if (!line.includes("highp")) precision = "mediump";
+
+  const loc = {};
+  for (const name of NAMES) loc[name] = gl.getUniformLocation(program, name);
+  const buffer = gl.createBuffer();
+  gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
+  gl.bufferData(
+    gl.ARRAY_BUFFER,
+    new Float32Array([-1, -1, 1, -1, -1, 1, -1, 1, 1, -1, 1, 1]),
+    gl.STATIC_DRAW,
+  );
+  gl.useProgram(program);
+  gl.enableVertexAttribArray(0);
+  gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+  gl.disable(gl.DEPTH_TEST);
+  gl.disable(gl.SCISSOR_TEST);
+
+  return {
+    canvas,
+    gl,
+    precision,
+    resize(width, height) {
+      canvas.width = width;
+      canvas.height = height;
+      gl.viewport(0, 0, width, height);
+    },
+    draw(values) {
+      gl.useProgram(program);
+      gl.uniform1f(loc.uTime, values.uTime);
+      gl.uniform2f(loc.uRes, values.uRes[0], values.uRes[1]);
+      gl.uniform1f(loc.uPeriod, values.uPeriod);
+      gl.uniform1f(loc.uCloud, values.uCloud);
+      gl.uniform1f(loc.uPrecip, values.uPrecip);
+      gl.uniform1f(loc.uLevel, values.uLevel);
+      gl.uniform1f(loc.uTemp, values.uTemp);
+      gl.uniform1f(loc.uFog, values.uFog);
+      gl.uniform1f(loc.uThunder, values.uThunder);
+      gl.uniform1f(loc.uMotion, values.uMotion);
+      gl.uniform1f(loc.uHasSun, values.uHasSun);
+      gl.uniform1f(loc.uAzimuth, values.uAzimuth);
+      gl.uniform1f(loc.uElevation, values.uElevation);
+      gl.drawArrays(gl.TRIANGLES, 0, 6);
+    },
+    dispose() {
+      gl.deleteBuffer(buffer);
+      gl.deleteProgram(program);
+      gl.getExtension("WEBGL_lose_context")?.loseContext();
+      canvas.remove();
+    },
+  };
+}
