@@ -278,6 +278,15 @@ wim-weather-card[data-painted="1"][data-scene="webgl"] .wim-svg {
   94% { opacity: 0.95; }
 }
 
+wim-weather-card[data-static="1"] .wim-svg .sun-rays,
+wim-weather-card[data-static="1"] .wim-svg .star,
+wim-weather-card[data-static="1"] .wim-svg .cloud,
+wim-weather-card[data-static="1"] .wim-svg .drop,
+wim-weather-card[data-static="1"] .wim-svg .flake,
+wim-weather-card[data-static="1"] .wim-svg .bolt {
+  animation: none;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .card.wim-card:hover {
     transform: none;

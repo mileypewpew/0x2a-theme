@@ -14,7 +14,7 @@
       <p class="kicker">0x2a-theme 0.1.0 · prototype</p>
       <h1>Værkort</h1>
       <p class="scheme">Aktivt sidetema: <span class="only-light">lyst</span><span class="only-dark">mørkt</span>. Selve været har eget lys.</p>
-      <p class="intro">Hvert kort er én lenke. Teksten ligger i HTML og kan leses uten JavaScript. Scenen er bare bakgrunn. Three.js brukes når WebGL finnes og bevegelse er tillatt. Ellers vises SVG.</p>
+      <p class="intro">Hvert kort er én lenke. Teksten ligger i HTML og kan leses uten JavaScript. Scenen er bare bakgrunn. Shaderen brukes når WebGL finnes og bevegelse er tillatt. Ellers vises SVG. <code>is_night</code> styrer teksten. Solhøyde og asimut brukes bare når begge er tall.</p>
     </header>
     <main class="wrap">
       <section class="panel" id="tilstander" aria-labelledby="tilstander-tittel">
@@ -310,6 +310,38 @@
           </li>
           <li>
             <figure>
+              <wim-weather-card symbol-code="clearsky_night" temp="-12" is-night="true" sun-azimuth="180" sun-elevation="-40" updated="now">
+                <a class="card wim-card" href="https://example.org/vaer" data-period="night" data-cloudiness="0" data-precip="none" data-level="0" data-fog="false" data-thunder="false" data-status="ok" style="--temp-hue: 210; --temp-mix: 0.600" aria-label="Vær. Klart, natt, −12,0 °C. example.org">
+                  <div class="wim-copy">
+                    <h3>Vær</h3>
+                    <p class="wim-temp">−12,0 °C</p>
+                    <p class="summary wim-condition">Klart, natt</p>
+                    <span class="url">example.org</span>
+                    <p class="wim-meta">Oppdatert nå</p>
+                  </div>
+                </a>
+              </wim-weather-card>
+              <figcaption>mørketid · natt · solhøyde −40° · ingen solskive</figcaption>
+            </figure>
+          </li>
+          <li>
+            <figure>
+              <wim-weather-card symbol-code="clearsky_day" temp="4" is-night="false" sun-azimuth="30" sun-elevation="4" updated="now">
+                <a class="card wim-card" href="https://example.org/vaer" data-period="day" data-cloudiness="0" data-precip="none" data-level="0" data-fog="false" data-thunder="false" data-status="ok" style="--temp-hue: 32; --temp-mix: 0.160" aria-label="Vær. Klart, 4,0 °C. example.org">
+                  <div class="wim-copy">
+                    <h3>Vær</h3>
+                    <p class="wim-temp">4,0 °C</p>
+                    <p class="summary wim-condition">Klart</p>
+                    <span class="url">example.org</span>
+                    <p class="wim-meta">Oppdatert nå</p>
+                  </div>
+                </a>
+              </wim-weather-card>
+              <figcaption>midnattssol · dag · solhøyde 4° · lav varm skive</figcaption>
+            </figure>
+          </li>
+          <li>
+            <figure>
               <wim-weather-card symbol-code="snow" temp="-2" is-night="true" updated="2026-11-01T09:10:00.000Z">
                 <a class="card wim-card" href="https://example.org/vaer" data-period="night" data-cloudiness="3" data-precip="snow" data-level="2" data-fog="false" data-thunder="false" data-status="stale" style="--temp-hue: 210; --temp-mix: 0.100" aria-label="Vær. Snø, natt, −2,0 °C. Sist oppdatert 09:10. example.org">
                   <div class="wim-copy">
@@ -350,6 +382,72 @@
           </li>
         </ul>
         <p class="note">Figuren under kortet er bare forklarende tekst i demoen. Lenkenavnet er tittel, vær, klokke og domene. Domenet er grått og ligger rett under beskrivelsen.</p>
+      </section>
+      <section class="panel" id="sol" aria-labelledby="sol-tittel">
+        <h2 id="sol-tittel">Solhøyde</h2>
+        <p class="note">Runde eksempelverdier. Ingen sted og ingen utregning i nettleseren. Uten begge tallene står sola fast oppe til høyre.</p>
+        <ul class="cards">
+          <li>
+            <figure>
+              <wim-weather-card symbol-code="clearsky_day" temp="16" is-night="false" sun-azimuth="90" sun-elevation="55" updated="now">
+                <a class="card wim-card" href="https://example.org/vaer" aria-label="Vær. Klart, 16,0 °C. example.org">
+                  <div class="wim-copy"><h3>Vær</h3><p class="wim-temp">16,0 °C</p><p class="summary">Klart</p><span class="url">example.org</span><p class="wim-meta">Oppdatert nå</p></div>
+                </a>
+              </wim-weather-card>
+              <figcaption>asimut 90° · høyde 55°</figcaption>
+            </figure>
+          </li>
+          <li>
+            <figure>
+              <wim-weather-card symbol-code="clearsky_day" temp="12" is-night="false" sun-azimuth="180" sun-elevation="28" updated="now">
+                <a class="card wim-card" href="https://example.org/vaer" aria-label="Vær. Klart, 12,0 °C. example.org">
+                  <div class="wim-copy"><h3>Vær</h3><p class="wim-temp">12,0 °C</p><p class="summary">Klart</p><span class="url">example.org</span><p class="wim-meta">Oppdatert nå</p></div>
+                </a>
+              </wim-weather-card>
+              <figcaption>asimut 180° · høyde 28°</figcaption>
+            </figure>
+          </li>
+          <li>
+            <figure>
+              <wim-weather-card symbol-code="clearsky_day" temp="6" is-night="false" sun-azimuth="270" sun-elevation="6" updated="now">
+                <a class="card wim-card" href="https://example.org/vaer" aria-label="Vær. Klart, 6,0 °C. example.org">
+                  <div class="wim-copy"><h3>Vær</h3><p class="wim-temp">6,0 °C</p><p class="summary">Klart</p><span class="url">example.org</span><p class="wim-meta">Oppdatert nå</p></div>
+                </a>
+              </wim-weather-card>
+              <figcaption>asimut 270° · høyde 6°</figcaption>
+            </figure>
+          </li>
+          <li>
+            <figure>
+              <wim-weather-card symbol-code="clearsky_day" temp="1" is-night="false" sun-azimuth="180" sun-elevation="0" updated="now">
+                <a class="card wim-card" href="https://example.org/vaer" aria-label="Vær. Klart, 1,0 °C. example.org">
+                  <div class="wim-copy"><h3>Vær</h3><p class="wim-temp">1,0 °C</p><p class="summary">Klart</p><span class="url">example.org</span><p class="wim-meta">Oppdatert nå</p></div>
+                </a>
+              </wim-weather-card>
+              <figcaption>høyde 0° · skumring · ingen skive</figcaption>
+            </figure>
+          </li>
+          <li>
+            <figure>
+              <wim-weather-card symbol-code="clearsky_night" temp="-4" is-night="true" sun-azimuth="0" sun-elevation="-6" updated="now">
+                <a class="card wim-card" href="https://example.org/vaer" aria-label="Vær. Klart, natt, −4,0 °C. example.org">
+                  <div class="wim-copy"><h3>Vær</h3><p class="wim-temp">−4,0 °C</p><p class="summary">Klart, natt</p><span class="url">example.org</span><p class="wim-meta">Oppdatert nå</p></div>
+                </a>
+              </wim-weather-card>
+              <figcaption>høyde −6° · natt · skumring uten skive</figcaption>
+            </figure>
+          </li>
+          <li>
+            <figure>
+              <wim-weather-card symbol-code="clearsky_night" temp="-16" is-night="true" sun-azimuth="200" sun-elevation="-40" updated="now">
+                <a class="card wim-card" href="https://example.org/vaer" aria-label="Vær. Klart, natt, −16,0 °C. example.org">
+                  <div class="wim-copy"><h3>Vær</h3><p class="wim-temp">−16,0 °C</p><p class="summary">Klart, natt</p><span class="url">example.org</span><p class="wim-meta">Oppdatert nå</p></div>
+                </a>
+              </wim-weather-card>
+              <figcaption>høyde −40° · mørketid · kald lav himmel</figcaption>
+            </figure>
+          </li>
+        </ul>
       </section>
     </main>
     <script type="module" src="wim-weather-card.js"></script>

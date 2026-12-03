@@ -10,6 +10,7 @@ import {
   payloadFromFields,
   resolveWeather,
   sceneLabel,
+  sunPair,
   tempCssVars,
 } from "./weather-data.js";
 
@@ -127,6 +128,70 @@ test("payload og attributter", () => {
   const model = resolveWeather(fields.payload, Date.parse("2026-12-03T19:00:00.000Z"));
   assert.equal(model.condition, "Sludd");
   assert.equal(payloadFromFields({ symbolCode: null, temp: null }), null);
+});
+
+test("sol brukes bare når begge tallene er endelige", () => {
+  const both = parseWeatherPayload({
+    temp: -12,
+    symbol_code: "clearsky_night",
+    updated: "now",
+    is_night: true,
+    sun_azimuth: 180,
+    sun_elevation: -40,
+  });
+  assert.deepEqual(sunPair(both.payload), { azimuth: 180, elevation: -40 });
+  const night = resolveWeather(both.payload, Date.parse("2026-12-03T22:00:00Z"));
+  assert.equal(night.condition, "Klart, natt");
+  assert.deepEqual(night.sun, { azimuth: 180, elevation: -40 });
+  const day = resolveWeather({
+    temp: 4,
+    symbol_code: "clearsky_day",
+    updated: "now",
+    is_night: false,
+    sun_azimuth: 30,
+    sun_elevation: 4,
+  }, Date.parse("2026-12-03T22:00:00Z"));
+  assert.equal(day.condition, "Klart");
+  assert.equal(day.scene.period, "day");
+  assert.deepEqual(day.sun, { azimuth: 30, elevation: 4 });
+  const missing = parseWeatherPayload({ temp: 3, symbol_code: "cloudy", updated: "now", is_night: false });
+  assert.equal(sunPair(missing.payload), null);
+  assert.equal(resolveWeather(missing.payload, Date.parse("2026-12-03T22:00:00Z")).sun, null);
+  const bad = parseWeatherPayload({
+    temp: 3,
+    symbol_code: "cloudy",
+    updated: "now",
+    sun_azimuth: "90",
+    sun_elevation: -5,
+  });
+  assert.equal(bad.payload.sun_azimuth, null);
+  assert.equal(sunPair(bad.payload), null);
+  const one = parseWeatherPayload({
+    temp: 3,
+    symbol_code: "cloudy",
+    updated: "now",
+    sun_elevation: 12,
+  });
+  assert.equal(sunPair(one.payload), null);
+  const attrs = payloadFromFields({
+    symbolCode: "clearsky_day",
+    temp: "4",
+    isNight: "false",
+    updated: "now",
+    sunAzimuth: "30",
+    sunElevation: "4",
+  });
+  assert.deepEqual(sunPair(attrs.payload), { azimuth: 30, elevation: 4 });
+  const extra = parseWeatherPayload({
+    temp: 1,
+    symbol_code: "clearsky_day",
+    updated: "now",
+    is_night: false,
+    wind: { speed: 3 },
+    source: { location: { slug: "secret" } },
+  });
+  assert.equal("wind" in extra.payload, false);
+  assert.equal("source" in extra.payload, false);
 });
 
 test("tekst mot scrim holder AA", () => {
