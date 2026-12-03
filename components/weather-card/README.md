@@ -25,9 +25,13 @@ Bytt mellom lyst og mørkt sidetema i nettleseren. Selve været har eget lys, s�
 
 Uten JavaScript er innholdet vanlig HTML: tittel, temperatur, beskrivelse, grått domene rett under beskrivelsen, og tidspunkt. Himmel kommer fra CSS. Uten WebGL, eller når `prefers-reduced-motion: reduce` gjelder, tegnes en SVG i kortet. Three.js lastes ikke i de tilfellene.
 
-Med WebGL og bevegelse tillatt lastes Three.js **én gang** med dynamisk `import()` fra den lokale fila. Det er ingen CDN og ingen bygging av siden. Scenen er bare bakgrunn (`aria-hidden`), bak en scrim, bak teksten.
+Med WebGL og bevegelse tillatt lastes Three.js **én gang** med dynamisk `import()` fra den lokale fila. Det er ingen CDN og ingen bygging av siden. Scenen er bare bakgrunn (`aria-hidden`), bak en scrim, bak teksten. Teksten blir liggende i lys DOM.
 
-Én delt WebGL-renderer tegner ett fullskjerms-kvad og blitter resultatet til hvert korts eget canvas. Kort utenfor skjermen pauseres med `IntersectionObserver`. Skjult fane pauseres med `visibilitychange`. `disconnectedCallback` kobler fra observatøren og kaster rendereren når siste WebGL-kort er borte.
+3D krever WebGL2 og en grov kapasitetsskår. Ellers brukes shaderen, som også er himmelen under klossene. `prefers-reduced-motion` gir SVG. `saveData` eller `2g` gir shaderen. Programvareraster (SwiftShader, llvmpipe, Microsoft Basic Render Driver, GDI Generic) gir shaderen. Render-strengen logges ikke. Hukommelse under 4 GB er hard stopp. Færre enn 4 kjerner er hard stopp bare når hukommelsen også er under 4 GB eller mangler. Mangler begge signalene, blir skåren 0 og 3D av. 3D krever skår minst 2. Etter omtrent 2,5 s oppvarming bytter en snitt-FPS under 30 i 4 s til shaderen for resten av økten. Tapt WebGL-kontekst gjør det samme. Innlasting over 3 s blir også shader. `devicePixelRatio` er taket 2, og 1,5 på smale flater eller lav skår.
+
+`?scene=3d`, `shader` eller `svg` tvinger ett lag, og det samme gjør attributten `render-mode`. Redusert bevegelse vinner over tvangen. Tvungen 3D hopper over programvare-stoppen, skåren og `failIfMajorPerformanceCaveat`, så en VM kan vise riggen. Den automatiske stien gjør ikke det.
+
+Én delt WebGL-renderer tegner shader-kvadet først, og deretter et midlertidig kloss-landskap i perspektiv når laget er 3D. Nedbør i 3D er `Points`, ett draw call for regn og ett for snø, og de faller nedover. Resultatet blit-es til hvert korts eget canvas. Kort utenfor skjermen pauseres med `IntersectionObserver`. Skjult fane pauseres med `visibilitychange`. `disconnectedCallback` kobler fra observatøren og kaster rendereren når siste WebGL-kort er borte.
 
 Scenen styres av `symbol_code`, `is_night` og temperatur. Minst klart, lettskyet/skyet, regn, snø og natt (måne og stjerner). Varmere temperatur trekker himmelen mot gult, kaldere mot blått. Regn ved 0 °C og kaldere blir sludd, og ved −2 °C og kaldere snø. Et symbol som allerede er snø smeltes ikke.
 
@@ -42,8 +46,11 @@ components/weather-card/
   bench.js
   wim-weather-card.js     element, shader, SVG, delt renderer
   wim-weather-card.css
+  scene-rig.js            midlertidig kloss-landskap og 3D-nedbør
+  capability.js           kapasitetsskår, uten å returnere render-streng
   weather-data.js         ren mapping, uten DOM
   weather-data.test.mjs
+  capability.test.mjs
   demo.css
   fixtures/now.json
   fixtures/unavailable.json
@@ -69,6 +76,7 @@ Prototypen bruker lokale fixtures. Attributten `src` kan peke på en URL med sam
 - `symbol_code` er en MET-kode. Den kan ha suffiks `_day`, `_night` eller `_polartwilight`.
 - `updated` er ISO-tid i UTC.
 - `is_night` er sannheten for dag og natt. Suffikset brukes til skumring, og som reserve når `is_night` mangler.
+- `sun_azimuth` og `sun_elevation` er valgfrie tall i grader. Begge må være endelige tall, ellers brukes et fast nøytralt lys. Feil type blir `null`, ikke en hard feil. Klienten regner ikke ut sola, og en offentlig side legger ikke breddegrad eller lengdegrad i `src`. Vind og nedbørsmengde leses ikke i denne omgangen.
 
 Ved feil svarer endepunktet 503 med `{"error":"unavailable"}`. Kortet viser da den vanlige kortflaten uten scene: «Værdata er ikke tilgjengelig.»
 
@@ -113,15 +121,17 @@ Gzip under er `gzip -9` (`gzip.compress` nivå 9). Målesiden bruker `Compressio
 | Fil | Rå | gzip -9 |
 | --- | ---: | ---: |
 | `vendor/three@0.187.0/three.module.min.js` | 748 829 byte (748,8 kB) | 189 462 byte (189,5 kB) |
-| `wim-weather-card.js` | 31 036 byte | 9 038 byte (9,0 kB) |
-| `weather-data.js` | 7 489 byte | 2 517 byte (2,5 kB) |
-| `wim-weather-card.css` | 7 834 byte | 2 308 byte (2,3 kB) |
-| Kortkode til sammen (js + css, sum av gzip) | 46 359 byte | 13 863 byte (13,9 kB) |
-| Samme tre filer gzip-et som én blob | | 13 522 byte (13,5 kB) |
+| `wim-weather-card.js` | 38 350 byte | 10 822 byte (10,8 kB) |
+| `weather-data.js` | 8 619 byte | 2 817 byte (2,8 kB) |
+| `scene-rig.js` | 5 515 byte | 2 143 byte (2,1 kB) |
+| `capability.js` | 2 316 byte | 974 byte (1,0 kB) |
+| `wim-weather-card.css` | 7 962 byte | 2 322 byte (2,3 kB) |
+| Kortkode til sammen (js + css, sum av gzip) | 62 762 byte | 19 078 byte (19,1 kB) |
+| Samme filer gzip-et som én blob | | 18 125 byte (18,1 kB) |
 
-Kjørt headless i denne virtuelle maskinen, Chrome med SwiftShader (`ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero)), SwiftShader driver)`). **Dette er ikke en vanlig laptop.** Shaderen kjører på CPU-en i VM-en. Åpne `bench.html` på egen maskin for tall som gjelder den.
+Kjørt headless i denne virtuelle maskinen, Chrome med SwiftShader. **Dette er ikke en vanlig laptop.** Åpne `bench.html` på egen maskin for tall som gjelder den. Render-strengen skrives ikke ut av kortet.
 
-Målesiden, to synlige kort (klart på dagen, snø om natten) og ett kort utenfor skjermen. Én renderer, ett draw call, `devicePixelRatio` 1, buffer 504 × 180.
+Tabellen under er shader-prototypen før kloss-riggen, samme VM, to synlige kort og ett utenfor skjermen. Én renderer, ett draw call, `devicePixelRatio` 1, buffer 504 × 180. 3D-tallene fra samme VM ligger i målefilen for riggen, og den automatiske stien her er shader fordi programvareraster er en hard stopp.
 
 | Mål | Verdi i VM-en |
 | --- | --- |
@@ -171,7 +181,7 @@ node scripts/weather-card-sums.mjs --check
 ## Kjente svakheter
 
 - Tallene over er fra SwiftShader i en VM, ikke fra en laptop. GPU-tiden lot seg ikke lese her.
-- Scenen er ett shader-kvad (himmel, sol, måne, stjerner, skyer, nedbør, tåke, lyn), ikke en modellert 3D-verden.
+- Den automatiske stien på en programvareraster er shaderen. Klossene er en midlertidig rigg, ikke en landskapsmodell. Ankergruppene `hook-window` og `hook-sensor` er tomme. Skygger er av.
 - Den delte bufferen får ny størrelse når kortene har ulik høyde. Størrelsen kvantiseres til 4 px.
 - `fixtures/now.json` har et fast tidsstempel og blir eldre enn 90 minutter. `updated="now"` på demo-kortene holdes ferskt.
 - Temperatur fryser regn til sludd eller snø. Den gjør ikke et snøsymbol om til regn.

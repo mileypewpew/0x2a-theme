@@ -40,7 +40,7 @@ jobs:
         run: npx html-validate components/weather-card/index.html components/weather-card/bench.html
 
       - name: Test værkortets datamodul
-        run: node --test components/weather-card/weather-data.test.mjs
+        run: node --test components/weather-card/weather-data.test.mjs components/weather-card/capability.test.mjs
 
       - name: Sjekk sjekksum for værkortet
         run: node scripts/weather-card-sums.mjs --check

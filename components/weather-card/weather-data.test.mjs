@@ -10,6 +10,7 @@ import {
   payloadFromFields,
   resolveWeather,
   sceneLabel,
+  sunPair,
   tempCssVars,
 } from "./weather-data.js";
 
@@ -127,6 +128,39 @@ test("payload og attributter", () => {
   const model = resolveWeather(fields.payload, Date.parse("2026-12-03T19:00:00.000Z"));
   assert.equal(model.condition, "Sludd");
   assert.equal(payloadFromFields({ symbolCode: null, temp: null }), null);
+});
+
+test("sol brukes bare når begge tallene er endelige", () => {
+  const both = parseWeatherPayload({
+    temp: 3,
+    symbol_code: "cloudy",
+    updated: "2026-12-03T21:29:28Z",
+    is_night: true,
+    sun_azimuth: 90,
+    sun_elevation: -5,
+  });
+  assert.deepEqual(sunPair(both.payload), { azimuth: 90, elevation: -5 });
+  assert.deepEqual(resolveWeather(both.payload, Date.parse("2026-12-03T22:00:00Z")).sun, { azimuth: 90, elevation: -5 });
+  const missing = parseWeatherPayload({ temp: 3, symbol_code: "cloudy", updated: "now", is_night: false });
+  assert.equal(sunPair(missing.payload), null);
+  const bad = parseWeatherPayload({
+    temp: 3,
+    symbol_code: "cloudy",
+    updated: "now",
+    sun_azimuth: "90",
+    sun_elevation: -5,
+  });
+  assert.equal(bad.payload.sun_azimuth, null);
+  assert.equal(sunPair(bad.payload), null);
+  const attrs = payloadFromFields({
+    symbolCode: "clearsky_day",
+    temp: "18",
+    isNight: "false",
+    updated: "now",
+    sunAzimuth: "180",
+    sunElevation: "12.5",
+  });
+  assert.deepEqual(sunPair(attrs.payload), { azimuth: 180, elevation: 12.5 });
 });
 
 test("tekst mot scrim holder AA", () => {

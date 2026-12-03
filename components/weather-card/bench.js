@@ -52,10 +52,12 @@ function timingLines() {
   const fcp = paints.find((entry) => entry.name === "first-contentful-paint");
   const text = performance.getEntriesByName("wim-weather-text")[0];
   const scene = performance.getEntriesByName("wim-weather-scene")[0];
+  const solid = performance.getEntriesByName("wim-weather-3d")[0];
   const lines = [];
   lines.push(`Første visning av tekst (FCP): ${fcp ? `${fcp.startTime.toFixed(0)} ms` : "ikke målt"}`);
   lines.push(`JS har sett teksten: ${text ? `${text.startTime.toFixed(0)} ms` : "ikke målt"}`);
   lines.push(`Første scene: ${scene ? `${scene.startTime.toFixed(0)} ms` : "ikke målt (SVG eller av)"}`);
+  lines.push(`Første 3D-ramme: ${solid ? `${solid.startTime.toFixed(0)} ms` : "ikke målt (shader eller SVG)"}`);
   return lines;
 }
 
@@ -84,6 +86,8 @@ async function measure() {
     fileSize("vendor/three@0.187.0/three.module.min.js"),
     fileSize("wim-weather-card.js"),
     fileSize("weather-data.js"),
+    fileSize("scene-rig.js"),
+    fileSize("capability.js"),
     fileSize("wim-weather-card.css"),
   ]);
   const cardBytes = files.slice(1).reduce((sum, file) => sum + file.raw, 0);
@@ -102,6 +106,7 @@ async function measure() {
     ...timingLines(),
     "",
     `Kort i dokumentet: ${debug.cards}. WebGL-kort: ${debug.webglCards}. Synlige nå: ${debug.visible}.`,
+    `Lag: ${debug.tier || "ukjent"}. Kapasitetsskår: ${debug.score}. Stopp: ${debug.hardStop || "ingen"}. Nedgradert i økten: ${debug.downgraded ? "ja" : "nei"}. Sol brukt: ${debug.sun ? "ja" : "nei"}.`,
     `Renderer i live: ${debug.rendererAlive ? "ja, én" : "nei"}. Tegnebuffer: ${debug.buffer.join(" × ") || "–"}. draw calls sist: ${debug.drawCalls}. dpr: ${debug.dpr}.`,
     sample.frames.length
       ? `FPS snitt: ${(1000 / sample.frameMean).toFixed(1)}. Frametime snitt: ${sample.frameMean.toFixed(2)} ms. p95: ${sample.p95.toFixed(2)} ms. Rammer: ${sample.frames.length}.`

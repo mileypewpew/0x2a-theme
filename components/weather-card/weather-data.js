@@ -186,6 +186,7 @@ export function resolveWeather(payload, now = Date.now()) {
     stale,
     updatedText: clockIso ? formatUpdated(clockIso, stale) : "",
     cssVars: tempCssVars(temp),
+    sun: sunPair(payload),
   };
 }
 
@@ -200,11 +201,34 @@ export function parseWeatherPayload(data) {
     updated: typeof data.updated === "string" ? data.updated : "",
   };
   if (typeof data.is_night === "boolean") payload.is_night = data.is_night;
+  const azimuth = readOptionalNumber(data.sun_azimuth);
+  const elevation = readOptionalNumber(data.sun_elevation);
+  if (azimuth !== undefined) payload.sun_azimuth = azimuth;
+  if (elevation !== undefined) payload.sun_elevation = elevation;
   return { payload };
 }
 
+/** Fraværende felt blir stående. Feil type blir null, ikke en hard feil. */
+function readOptionalNumber(value) {
+  if (value === undefined) return undefined;
+  if (value === null) return null;
+  if (typeof value === "number" && Number.isFinite(value)) return value;
+  return null;
+}
+
+/** Begge må være endelige tall. Ellers nøytralt lys. */
+export function sunPair(payload) {
+  const azimuth = payload?.sun_azimuth;
+  const elevation = payload?.sun_elevation;
+  if (typeof azimuth === "number" && Number.isFinite(azimuth)
+    && typeof elevation === "number" && Number.isFinite(elevation)) {
+    return { azimuth, elevation };
+  }
+  return null;
+}
+
 /** Felt fra attributter. updated="now" holder demoen fersk. */
-export function payloadFromFields({ symbolCode, temp, isNight, updated }) {
+export function payloadFromFields({ symbolCode, temp, isNight, updated, sunAzimuth, sunElevation }) {
   if (symbolCode == null && temp == null) return null;
   const data = {
     temp: Number(temp),
@@ -213,5 +237,7 @@ export function payloadFromFields({ symbolCode, temp, isNight, updated }) {
   };
   if (isNight === true || isNight === "true") data.is_night = true;
   else if (isNight === false || isNight === "false") data.is_night = false;
+  if (sunAzimuth != null && sunAzimuth !== "") data.sun_azimuth = Number(sunAzimuth);
+  if (sunElevation != null && sunElevation !== "") data.sun_elevation = Number(sunElevation);
   return parseWeatherPayload(data);
 }
