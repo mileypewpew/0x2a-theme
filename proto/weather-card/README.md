@@ -113,11 +113,11 @@ Gzip under er `gzip -9` (`gzip.compress` nivå 9). Målesiden bruker `Compressio
 | Fil | Rå | gzip -9 |
 | --- | ---: | ---: |
 | `vendor/three@0.187.0/three.module.min.js` | 748 829 byte (748,8 kB) | 189 462 byte (189,5 kB) |
-| `wim-weather-card.js` | 30 877 byte | 8 952 byte (9,0 kB) |
+| `wim-weather-card.js` | 31 036 byte | 9 038 byte (9,0 kB) |
 | `weather-data.js` | 7 489 byte | 2 517 byte (2,5 kB) |
-| `wim-weather-card.css` | 7 737 byte | 2 249 byte (2,2 kB) |
-| Kortkode til sammen (js + css, sum av gzip) | 46 103 byte | 13 718 byte (13,7 kB) |
-| Samme tre filer gzip-et som én blob | | 13 380 byte (13,4 kB) |
+| `wim-weather-card.css` | 7 834 byte | 2 308 byte (2,3 kB) |
+| Kortkode til sammen (js + css, sum av gzip) | 46 359 byte | 13 863 byte (13,9 kB) |
+| Samme tre filer gzip-et som én blob | | 13 522 byte (13,5 kB) |
 
 Kjørt headless i denne virtuelle maskinen, Chrome med SwiftShader (`ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero)), SwiftShader driver)`). **Dette er ikke en vanlig laptop.** Shaderen kjører på CPU-en i VM-en. Åpne `bench.html` på egen maskin for tall som gjelder den.
 

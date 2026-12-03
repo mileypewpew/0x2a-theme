@@ -63,7 +63,8 @@ const FRAGMENT = `
   float rain(vec2 uv, float time, float amount) {
     float speed = time * (1.1 + amount);
     float cols = mix(18.0, 34.0, amount);
-    vec2 g = vec2(uv.x * cols + uv.y * 5.0, uv.y * 7.0 - speed);
+    // gl_FragCoord.y er 0 i bunnen. Pluss tid flytter stripene mot lavere y, nedover i kortet.
+    vec2 g = vec2(uv.x * cols + uv.y * 5.0, uv.y * 7.0 + speed);
     vec2 id = floor(g);
     vec2 f = fract(g);
     float h = hash(id);
@@ -80,7 +81,8 @@ const FRAGMENT = `
       float scale = 9.0 + depth * 7.0;
       vec2 g = uv * vec2(scale, scale * 0.85);
       g.x += sin(uv.y * 8.0 + time * (0.25 + depth * 0.1) + depth) * 0.18;
-      g.y -= time * (0.08 + depth * 0.035) * (1.0 + amount);
+      // Samme akse som regnet: pluss tid er nedover i kortet.
+      g.y += time * (0.08 + depth * 0.035) * (1.0 + amount);
       vec2 id = floor(g);
       vec2 f = fract(g) - 0.5;
       float h = hash(id + depth * 3.1);
