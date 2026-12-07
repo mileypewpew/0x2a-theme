@@ -1,0 +1,13 @@
+{
+  "contract": "1.1",
+  "temp": 7.5,
+  "symbol_code": "heavyrain",
+  "updated": "2026-12-04T21:29:00Z",
+  "is_night": true,
+  "sun_azimuth": 320,
+  "sun_elevation": -28,
+  "wind": { "speed": 6, "gust": 9, "from": 200 },
+  "precipitation": { "amount": 7.5, "interval_hours": 1, "kind": "rain" },
+  "humidity": 92,
+  "pressure": 1001
+}

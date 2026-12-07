@@ -1,10 +1,13 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import test from "node:test";
 import {
   STALE_AFTER_MS,
   applyKind,
   applyTemperature,
+  debugFacts,
   domSurface,
+  formatDebugOverlay,
   formatTempC,
   hazeAmount,
   isStale,
@@ -16,6 +19,7 @@ import {
   readWind,
   resolveWeather,
   sceneLabel,
+  skyDisc,
   sunPair,
   tempCssVars,
   windMotion,
@@ -278,6 +282,72 @@ test("kontrakt 1.1: vind, nedbør og fukt, uten sted", () => {
   assert.deepEqual(windMotion(null), { has: false, x: 0, boost: 0, gust: 0, lean: 0 });
   assert.equal(parseWeatherPayload({ error: "unavailable", wind: { speed: 9 } }).error, "unavailable");
   assert.equal(parseWeatherPayload({ error: "rate_limited" }).error, "rate_limited");
+});
+
+test("natt er måne, dag og skumring er sol", () => {
+  assert.equal(skyDisc("night"), "moon");
+  assert.equal(skyDisc("day"), "sun");
+  assert.equal(skyDisc("twilight"), "sun");
+});
+
+test("feilsøkingslag tar ikke med source", () => {
+  const parsed = parseWeatherPayload({
+    contract: "1.1",
+    temp: 7.5,
+    symbol_code: "heavyrain",
+    updated: "2026-12-04T21:29:00Z",
+    is_night: true,
+    sun_azimuth: 320,
+    sun_elevation: -28,
+    wind: { speed: 6, gust: 9, from: 200 },
+    precipitation: { amount: 7.5, interval_hours: 1, kind: "rain" },
+    humidity: 92,
+    pressure: 1001,
+    source: {
+      id: "met",
+      location: { name: "hemmelig-sted", lat: 59.91, lon: 10.75 },
+    },
+  });
+  assert.equal("source" in parsed.payload, false);
+  const model = resolveWeather(parsed.payload, Date.parse("2026-12-04T21:40:00Z"));
+  model.source = { location: { name: "hemmelig-sted", lat: 59.91, lon: 10.75 } };
+  const facts = debugFacts(model);
+  assert.deepEqual(Object.keys(facts).sort(), [
+    "is_night",
+    "precip_amount",
+    "precip_interval_hours",
+    "precip_kind",
+    "sun_elevation",
+    "symbol_code",
+    "wind_from",
+    "wind_speed",
+  ]);
+  const text = formatDebugOverlay(model, { mode: "webgl", reason: "", fps: 60, precision: "highp" });
+  assert.equal(text.includes("hemmelig"), false);
+  assert.equal(text.includes("location"), false);
+  assert.equal(text.includes("59.91"), false);
+  assert.equal(text.includes("10.75"), false);
+  assert.equal(text.includes("source"), false);
+  assert.match(text, /^modus shader/);
+  assert.match(text, /symbol_code heavyrain/);
+  assert.match(text, /is_night true/);
+  assert.match(text, /sun_elevation -28/);
+  assert.match(text, /wind\.speed 6/);
+  assert.match(text, /wind\.from 200/);
+  assert.match(text, /precipitation\.amount 7\.5/);
+  assert.match(text, /precipitation\.interval_hours 1/);
+  assert.match(text, /precipitation\.kind rain/);
+  const svg = formatDebugOverlay(model, { mode: "svg", reason: "low-fps", fps: 12.2, precision: "mediump" });
+  assert.match(svg, /^modus svg/);
+  assert.match(svg, /grunn low-fps/);
+  assert.match(svg, /fps 12\.2/);
+  assert.match(svg, /presisjon mediump/);
+  const raw = JSON.parse(readFileSync(new URL("./fixtures/rain-night.json", import.meta.url), "utf8"));
+  assert.equal(JSON.stringify(raw).includes("location"), false);
+  const night = resolveWeather(parseWeatherPayload(raw).payload, Date.parse("2026-12-04T21:40:00Z"));
+  assert.equal(night.condition, "Kraftig regn, natt");
+  assert.equal(skyDisc(night.scene.period), "moon");
+  assert.equal(formatDebugOverlay(night, { mode: "svg", reason: "low-fps", fps: null, precision: "" }).includes("location"), false);
 });
 
 test("tekst mot scrim holder AA", () => {
