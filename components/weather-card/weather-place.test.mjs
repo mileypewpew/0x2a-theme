@@ -137,3 +137,51 @@ test("feilsøkingslaget og DOM-teksten får ikke rå koordinater", () => {
   assert.match(placeSrc, /Tilbakestill/);
   assert.match(placeSrc, /Bruk min posisjon/);
 });
+
+function fencedBlocks(markdown) {
+  const blocks = [];
+  let current = null;
+  for (const line of markdown.split("\n")) {
+    if (line.startsWith("```")) {
+      if (current) {
+        blocks.push(current.join("\n"));
+        current = null;
+      } else {
+        current = [];
+      }
+      continue;
+    }
+    if (current) current.push(line);
+  }
+  return blocks;
+}
+
+function blockLines(block) {
+  return block.split("\n").map((line) => line.trim()).filter(Boolean);
+}
+
+test("relative importer i runtime-filene står i kopilista", () => {
+  const readme = readFileSync(new URL("./README.md", import.meta.url), "utf8");
+  const blocks = fencedBlocks(readme).map(blockLines);
+  const runtime = blocks.find((list) => list.includes("SHA256SUMS") && list.every((line) => /^[\w.-]+$/.test(line)));
+  const vendor = blocks.find((list) => list.includes("vendor/0x2a-theme@<hex>/") && list.includes("SHA256SUMS"));
+  assert.ok(runtime);
+  assert.ok(vendor);
+  for (const name of runtime) assert.ok(vendor.includes(name), `vendortreet mangler ${name}`);
+  assert.ok(runtime.includes("weather-place.js"));
+  const sums = readFileSync(new URL("./SHA256SUMS", import.meta.url), "utf8");
+  const bench = readFileSync(new URL("./bench.js", import.meta.url), "utf8");
+  const measured = [...bench.matchAll(/fileSize\("([^"]+)"\)/g)].map((match) => match[1]);
+  assert.deepEqual(measured.slice().sort(), runtime.filter((name) => name !== "SHA256SUMS").slice().sort());
+  const specRe = /(?:from|import)\s*\(?\s*["'](\.\/[^"']+)["']/g;
+  for (const name of runtime) {
+    if (name === "SHA256SUMS") continue;
+    assert.match(sums, new RegExp(`  ${name.replace(".", "\\.")}$`, "m"));
+    if (!name.endsWith(".js") && !name.endsWith(".css")) continue;
+    const src = readFileSync(new URL(`./${name}`, import.meta.url), "utf8");
+    for (const match of src.matchAll(specRe)) {
+      const spec = match[1].slice(2);
+      assert.ok(runtime.includes(spec), `${name} importerer ${spec}, som ikke er i runtime-lista`);
+    }
+  }
+});

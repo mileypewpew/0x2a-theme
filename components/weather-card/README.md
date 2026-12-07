@@ -170,6 +170,7 @@ Runtime-filene ligger flatt i `components/weather-card/`. Ingen undermapper. Til
 fps-gate.js
 gl-quad.js
 weather-data.js
+weather-place.js
 wim-weather-card.css
 wim-weather-card.js
 SHA256SUMS
@@ -185,6 +186,7 @@ vendor/0x2a-theme@<hex>/
     fps-gate.js
     gl-quad.js
     weather-data.js
+    weather-place.js
     wim-weather-card.css
     wim-weather-card.js
     SHA256SUMS

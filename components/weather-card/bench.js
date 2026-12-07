@@ -84,6 +84,7 @@ async function measure() {
     fileSize("wim-weather-card.js"),
     fileSize("gl-quad.js"),
     fileSize("weather-data.js"),
+    fileSize("weather-place.js"),
     fileSize("fps-gate.js"),
     fileSize("wim-weather-card.css"),
   ]);
