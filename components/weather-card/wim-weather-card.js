@@ -11,6 +11,10 @@ import { createQuadRenderer } from "./gl-quad.js";
 import {
   domSurface,
   formatDebugOverlay,
+  moonEarthshine,
+  moonPlacement,
+  moonShadePath,
+  moonUp,
   parseWeatherPayload,
   payloadFromFields,
   resolveWeather,
@@ -36,6 +40,12 @@ const FRAGMENT = `
   uniform float uGust;
   uniform float uMm;
   uniform float uHaze;
+  uniform float uHasMoon;
+  uniform float uMoonAz;
+  uniform float uMoonEl;
+  uniform float uMoonIllum;
+  uniform float uMoonLimb;
+  uniform float uMoonNorth;
 
   float hash(vec2 p) {
     vec3 p3 = fract(vec3(p.xyx) * 0.1031);
@@ -120,6 +130,20 @@ const FRAGMENT = `
     return acc;
   }
 
+  float moonRing(vec2 p, vec2 c, float r) {
+    return smoothstep(0.028, 0.0, abs(length(p - c) - r));
+  }
+
+  float moonSurface(vec2 t) {
+    vec2 a = (t - vec2(-0.12, 0.18)) / vec2(0.36, 0.24);
+    vec2 b = (t - vec2(0.22, -0.14)) / vec2(0.22, 0.15);
+    vec2 c = (t - vec2(-0.26, -0.18)) / vec2(0.16, 0.12);
+    float maria = smoothstep(1.05, 0.42, length(a));
+    maria += 0.72 * smoothstep(1.05, 0.4, length(b));
+    maria += 0.55 * smoothstep(1.05, 0.38, length(c));
+    return clamp(maria * (0.7 + 0.3 * noise(t * 5.2 + vec2(2.1, 0.6))), 0.0, 1.0);
+  }
+
   void main() {
     vec2 uv = gl_FragCoord.xy / max(uRes, vec2(1.0));
     float aspect = uRes.x / max(uRes.y, 1.0);
@@ -200,15 +224,58 @@ const FRAGMENT = `
     col += sunCore * smoothstep(0.11, 0.07, sd) * sunVis;
     col += sunHalo * exp(-sd * 4.2) * 0.55 * sunVis;
 
-    vec2 moonPos = vec2(aspect * 0.80, 0.74);
-    vec2 m = p - moonPos;
-    float body = smoothstep(0.095, 0.075, length(m));
-    float bite = smoothstep(0.08, 0.055, length(m - vec2(0.045, 0.018)));
-    float crescent = clamp(body - bite, 0.0, 1.0);
-    float moonVis = nightW * (1.0 - smoothstep(0.5, 1.0, cover) * 0.75);
-    moonVis *= uFog > 0.5 ? 0.4 : 1.0;
-    col += vec3(0.93, 0.94, 1.0) * crescent * moonVis;
-    col += vec3(0.72, 0.76, 1.0) * exp(-length(m) * 9.0) * 0.4 * moonVis;
+    // Uten moon: samme sigd som før. Med moon: fase, limb/north og asimut som sola.
+    float nightBody = nightW * (1.0 - smoothstep(0.5, 1.0, cover) * 0.75);
+    nightBody *= uFog > 0.5 ? 0.4 : 1.0;
+    if (uHasMoon < 0.5) {
+      vec2 moonPos = vec2(aspect * 0.80, 0.74);
+      vec2 m = p - moonPos;
+      float body = smoothstep(0.095, 0.075, length(m));
+      float bite = smoothstep(0.08, 0.055, length(m - vec2(0.045, 0.018)));
+      float crescent = clamp(body - bite, 0.0, 1.0);
+      col += vec3(0.93, 0.94, 1.0) * crescent * nightBody;
+      col += vec3(0.72, 0.76, 1.0) * exp(-length(m) * 9.0) * 0.4 * nightBody;
+    } else if (uMoonEl >= 0.0) {
+      float azm = uMoonAz * 0.01745329252;
+      float x01 = clamp(0.62 + sin(azm) * 0.22, 0.55, 0.92);
+      float yLift = clamp(uMoonEl, 0.0, 70.0) / 70.0;
+      vec2 moonPos = vec2(aspect * x01, 0.10 + yLift * 0.76);
+      vec2 m = p - moonPos;
+      float rad = 0.086;
+      float d = length(m);
+      float disc = smoothstep(rad + 0.008, rad - 0.003, d);
+      float rot = (-uMoonLimb - 90.0) * 0.01745329252;
+      float cs = cos(rot);
+      float sn = sin(rot);
+      vec2 q = vec2(m.x * cs - m.y * sn, m.x * sn + m.y * cs) / rad;
+      float ill = clamp(uMoonIllum, 0.0, 1.0);
+      float k = 1.0 - 2.0 * ill;
+      float edge = sqrt(max(0.0, 1.0 - q.y * q.y));
+      float soft = 0.04 + 0.035 * clamp(4.0 * ill * (1.0 - ill), 0.0, 1.0);
+      float lit = smoothstep(-soft, soft, q.x - k * edge);
+      if (ill > 0.985) lit = 1.0;
+      else if (ill < 0.015) lit = 0.0;
+      float nr = uMoonNorth * 0.01745329252;
+      float cn = cos(nr);
+      float sn2 = sin(nr);
+      vec2 tex = vec2(m.x * cn + m.y * sn2, -m.x * sn2 + m.y * cn) / rad;
+      float maria = moonSurface(tex);
+      float rings = moonRing(tex, vec2(0.32, 0.28), 0.12);
+      rings += moonRing(tex, vec2(-0.22, 0.16), 0.09);
+      rings += moonRing(tex, vec2(0.04, -0.34), 0.08);
+      rings += moonRing(tex, vec2(-0.30, -0.12), 0.07);
+      vec3 litCol = mix(vec3(0.93, 0.94, 0.98), vec3(0.52, 0.58, 0.74), maria * 0.7);
+      litCol += vec3(0.16) * clamp(rings, 0.0, 1.0);
+      vec3 earthCol = mix(vec3(0.16, 0.20, 0.32), vec3(0.08, 0.10, 0.16), maria * 0.5);
+      earthCol += vec3(0.07) * clamp(rings, 0.0, 1.0);
+      float earth = clamp((0.34 - ill) / 0.34, 0.0, 1.0);
+      float shown = max(lit, earth * 0.62);
+      float att = 1.0 - smoothstep(0.5, 1.0, cover) * 0.75;
+      if (uFog > 0.5) att *= 0.4;
+      col = mix(col, mix(earthCol, litCol, lit), disc * att * shown);
+      float halo = exp(-max(d - rad, 0.0) * 12.0) * att * (0.06 + 0.2 * ill);
+      col += vec3(0.72, 0.76, 1.0) * halo * (1.0 - disc);
+    }
 
     vec2 sg = p * vec2(26.0, 20.0);
     vec2 sid = floor(sg);
@@ -216,7 +283,7 @@ const FRAGMENT = `
     float sh = hash(sid);
     float tw = motion > 0.5 ? 0.55 + 0.45 * sin(uTime * (1.2 + sh * 3.0) + sh * 30.0) : 0.85;
     float star = smoothstep(0.045, 0.0, length(sf)) * step(0.84, sh) * tw;
-    star *= moonVis * (1.0 - clouds);
+    star *= nightBody * (1.0 - clouds);
     col += vec3(0.95, 0.96, 1.0) * star;
 
     float rainW = 0.0;
@@ -386,6 +453,114 @@ const SCENE_SVG = `<svg class="wim-svg" viewBox="0 0 320 200" preserveAspectRati
     </g>
   </g>
 </svg>`;
+
+const MOON_FALLBACK = `<circle class="moon-glow" cx="250" cy="52" r="22"></circle><path class="moon-disc" fill-rule="evenodd" d="M232 52 a18 18 0 1 0 36 0 a18 18 0 1 0 -36 0 M245.5 48.2 a14 14 0 1 0 28 0 a14 14 0 1 0 -28 0"></path>`;
+
+const MOON_MARIA = [
+  [-0.12, 0.18, 0.36, 0.24],
+  [0.22, -0.14, 0.22, 0.15],
+  [-0.26, -0.18, 0.16, 0.12],
+];
+const MOON_CRATERS = [
+  [0.32, 0.28, 0.12],
+  [-0.22, 0.16, 0.09],
+  [0.04, -0.34, 0.08],
+  [-0.3, -0.12, 0.07],
+];
+
+function moonFace(r, mariaClass) {
+  const sw = (r * 0.055).toFixed(2);
+  const maria = MOON_MARIA.map(([x, y, rx, ry]) =>
+    `<ellipse class="${mariaClass}" cx="${(x * r).toFixed(2)}" cy="${(-y * r).toFixed(2)}" rx="${(rx * r).toFixed(2)}" ry="${(ry * r).toFixed(2)}"></ellipse>`,
+  ).join("");
+  const craters = MOON_CRATERS.map(([x, y, rad]) =>
+    `<circle class="moon-crater" cx="${(x * r).toFixed(2)}" cy="${(-y * r).toFixed(2)}" r="${(rad * r).toFixed(2)}" stroke-width="${sw}"></circle>`,
+  ).join("");
+  return maria + craters;
+}
+
+function moonLiveMarkup(r, moon) {
+  const tex = (-moon.north).toFixed(2);
+  const shade = (-moon.limb - 90).toFixed(2);
+  const earth = moonEarthshine(moon.illumination);
+  const spread = 0.06 * Math.min(1, 4 * moon.illumination * (1 - moon.illumination));
+  const umbra = moon.illumination >= 0.985 ? "" : [-1, 0, 1].map((n) => {
+    const lit = Math.min(1, Math.max(0, moon.illumination + n * spread * 0.5));
+    return `<path class="moon-umbra" d="${moonShadePath(r, lit, 12)}"></path>`;
+  }).join("");
+  const earthDisc = earth > 0.02
+    ? `<path class="moon-earth" opacity="${(0.75 * earth).toFixed(2)}" d="${moonShadePath(r, moon.illumination, 12)}"></path>`
+    : "";
+  const earthFace = earth > 0.02
+    ? `<g class="moon-earth-face" opacity="${(0.45 * earth).toFixed(2)}" transform="rotate(${tex})">${moonFace(r, "moon-earth-maria")}</g>`
+    : "";
+  return `<circle class="moon-base" r="${r.toFixed(2)}"></circle><g transform="rotate(${tex})">${moonFace(r, "moon-maria")}</g><g transform="rotate(${shade})">${umbra}${earthDisc}</g>${earthFace}`;
+}
+
+function moonMetrics(link, moon) {
+  const place = moonPlacement(moon.azimuth, moon.elevation);
+  const rect = link.getBoundingClientRect();
+  if (rect.width < 8 || rect.height < 8) {
+    return { r: 16, cx: place.x01 * 320, cy: (1 - place.yFromBottom) * 200 };
+  }
+  const scale = Math.max(rect.width / 320, rect.height / 200);
+  const visW = rect.width / scale;
+  const visH = rect.height / scale;
+  return {
+    r: Math.max(7, 0.086 * visH),
+    cx: (320 - visW) / 2 + place.x01 * visW,
+    cy: (200 - visH) / 2 + (1 - place.yFromBottom) * visH,
+  };
+}
+
+function restoreMoon(group, link) {
+  delete link.dataset.moon;
+  delete link.dataset.moonPhase;
+  if (group.getAttribute("data-live") !== "1") return;
+  group.removeAttribute("data-live");
+  group.removeAttribute("data-key");
+  group.removeAttribute("transform");
+  group.setAttribute("class", "moon night-only");
+  group.innerHTML = MOON_FALLBACK;
+}
+
+function syncMoon(rec) {
+  const { link } = rec;
+  const group = link?.querySelector(".wim-svg .moon");
+  if (!group) return;
+  const moon = rec.model?.moon;
+  if (!moon) {
+    restoreMoon(group, link);
+    return;
+  }
+  group.setAttribute("data-live", "1");
+  group.setAttribute("class", "moon");
+  if (!moonUp(moon)) {
+    link.dataset.moon = "down";
+    delete link.dataset.moonPhase;
+    group.removeAttribute("transform");
+    group.removeAttribute("data-key");
+    group.innerHTML = "";
+    return;
+  }
+  const metrics = moonMetrics(link, moon);
+  const key = [moon.phase_key, moon.illumination, moon.limb, moon.north, metrics.r.toFixed(1)].join(":");
+  link.dataset.moon = "up";
+  link.dataset.moonPhase = moon.phase_key;
+  group.setAttribute("transform", `translate(${metrics.cx.toFixed(2)} ${metrics.cy.toFixed(2)})`);
+  if (group.getAttribute("data-key") !== key) {
+    group.setAttribute("data-key", key);
+    group.innerHTML = moonLiveMarkup(metrics.r, moon);
+  }
+}
+
+function watchMoon(rec) {
+  if (rec.moonRo || !rec.link) return;
+  rec.moonRo = new ResizeObserver(() => {
+    if (rec.model?.moon) syncMoon(rec);
+  });
+  rec.moonRo.observe(rec.link);
+}
 
 const debug = {
   revision: "",
@@ -613,6 +788,12 @@ function paint(rec, now) {
     uGust: rec.model.wind ? rec.model.wind.gust : 0,
     uMm: rec.model.precipitation ? rec.model.precipitation.mmh : -1,
     uHaze: rec.model.haze || 0,
+    uHasMoon: rec.model.moon ? 1 : 0,
+    uMoonAz: rec.model.moon ? rec.model.moon.azimuth : 0,
+    uMoonEl: rec.model.moon ? rec.model.moon.elevation : -90,
+    uMoonIllum: rec.model.moon ? rec.model.moon.illumination : 0,
+    uMoonLimb: rec.model.moon ? rec.model.moon.limb : -90,
+    uMoonNorth: rec.model.moon ? rec.model.moon.north : 0,
   });
   if (query) {
     gpuGl.endQuery(gpuExt.TIME_ELAPSED_EXT);
@@ -1005,6 +1186,8 @@ function syncGraphics(rec) {
     return;
   }
   ensureScene(rec.link);
+  syncMoon(rec);
+  if (rec.model?.moon) watchMoon(rec);
   if (fpsGate.locked || saveDataOn()) markStatic(rec);
   if (fpsGate.locked || saveDataOn() || !motionAllowed() || !detectWebGL()) setMode(rec, "svg");
   else enableWebgl(rec);
@@ -1054,6 +1237,7 @@ class WimWeatherCard extends HTMLElement {
     rec.canvas?.remove();
     io?.unobserve(this);
     rec.ro?.disconnect();
+    rec.moonRo?.disconnect();
     if (rec.debug) debugCards -= 1;
     records.delete(this);
     if (![...records.values()].some((item) => item.mode === "webgl" || item.mode === "pending")) {

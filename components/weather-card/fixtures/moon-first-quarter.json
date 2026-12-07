@@ -1,0 +1,19 @@
+{
+  "contract": "1.2",
+  "temp": -3,
+  "symbol_code": "clearsky_night",
+  "updated": "now",
+  "is_night": true,
+  "sun_azimuth": 200,
+  "sun_elevation": -35,
+  "moon": {
+    "phase": 90,
+    "illumination": 0.5,
+    "phase_key": "first_quarter",
+    "age_days": 7.4,
+    "azimuth": 120,
+    "elevation": 46,
+    "limb": -90,
+    "north": 14
+  }
+}

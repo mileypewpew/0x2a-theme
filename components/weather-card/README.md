@@ -47,6 +47,12 @@ components/weather-card/
   fps-gate.js             lås til SVG ved lav FPS
   fps-gate.test.mjs
   demo.css
+  fixtures/moon-below.json
+  fixtures/moon-first-quarter.json
+  fixtures/moon-full.json
+  fixtures/moon-new.json
+  fixtures/moon-waning-crescent.json
+  fixtures/moon-waxing-crescent.json
   fixtures/now.json
   fixtures/rain-night.json
   fixtures/unavailable.json
@@ -78,6 +84,7 @@ Prototypen bruker lokale fixtures. Attributten `src` kan peke på en URL med sam
 - `precipitation.amount` er mm i intervallet og kreves for at objektet skal brukes. `interval_hours` er `1` eller `6`; seks timer deles på seks til mm per time. Annet intervall brukes som oppgitt, uten omregning. `kind` er `rain`, `sleet`, `snow` eller `null`. Mengden justerer tettheten, klemt så den ikke hopper langt fra symbolnivået. `kind` kan flytte regn mot sludd eller snø nær frysepunktet. Snø blir ikke regn, og et tørt symbol får ikke nedbør. Uten objektet brukes symbolet og temperaturen som før.
 - `humidity` er prosent. Over 90, og bare når symbolet ikke allerede er tåke, legges et svakt dis-slør. Ellers ignoreres den. `pressure` (hPa) leses ikke inn i modellen.
 - `source`, inkludert `source.location`, kopieres ikke. Det vises ikke, logges ikke, og skrives ikke til DOM eller attributter. Krediteringen «Data fra MET Norway / Yr» følger fortsatt vertsnavnet `wim.fm`, ikke feltet `source.attribution`.
+- Kontrakt 1.2, valgfritt `moon`. Uten objektet, eller når ett felt er feil, ser kortet ut som før: nattsigden fra `skyDisc`. `phase` er 0–360 (0 nymåne, 90 første kvarter, 180 full, 270 siste kvarter). `illumination` er 0–1 og er den belyste andelen. `phase_key` er en kort kode, for eksempel `new`, `waxing_crescent`, `first_quarter`, `waxing_gibbous`, `full`, `waning_gibbous`, `last_quarter`, `waning_crescent`. `age_days` er 0–31. `azimuth` er 0–360 og `elevation` er −90–90, samme plassering som sola. `limb` er posisjonsvinkelen til den lyse randen, grader mot klokka fra rett opp. `north` er parallaktisk vinkel, samme retning, og roterer overflaten. Begge er −360–360. Skiven tegnes bare når `elevation` er minst 0. Lys fra høyre roteres med klokka `-(limb + 90)`, samme regel som referansepluginen. Tynn sigd får et svakt jordskinn. Overflaten er prosedyrisk: støy i shaderen, ellipser og ringer i SVG. Ingen bildefil, og ikke `assets/moon.png`.
 - SVG-reserven roterer nedbørsgruppen med `--wim-lean` (maks 18°). Skyene i SVG driver ikke med vinden. Uten vind er rotasjonen 0.
 
 Ved feil svarer endepunktet 503 med `{"error":"unavailable"}`. Kortet viser da den vanlige kortflaten uten scene: «Værdata er ikke tilgjengelig.»
@@ -114,15 +121,15 @@ Gzip under er `gzip -9` (`gzip.compress` nivå 9). Målesiden bruker `Compressio
 
 | Fil | Rå | gzip -9 |
 | --- | ---: | ---: |
-| `wim-weather-card.js` | 36 586 byte | 10 475 byte (10,5 kB) |
-| `gl-quad.js` | 4 672 byte | 1 685 byte (1,7 kB) |
-| `weather-data.js` | 16 360 byte | 5 025 byte (5,0 kB) |
+| `wim-weather-card.js` | 44 111 byte | 12 493 byte (12,5 kB) |
+| `gl-quad.js` | 5 061 byte | 1 764 byte (1,8 kB) |
+| `weather-data.js` | 20 342 byte | 6 271 byte (6,3 kB) |
 | `fps-gate.js` | 2 029 byte | 837 byte |
-| `wim-weather-card.css` | 8 851 byte | 2 517 byte (2,5 kB) |
-| Kortkode til sammen (js + css, sum av gzip) | 68 498 byte | 20 539 byte (20,5 kB) |
-| Samme filer gzip-et som én blob | | 19 693 byte (19,7 kB) |
+| `wim-weather-card.css` | 9 274 byte | 2 630 byte (2,6 kB) |
+| Kortkode til sammen (js + css, sum av gzip) | 80 817 byte | 23 995 byte (24,0 kB) |
+| Samme filer gzip-et som én blob | | 23 131 byte (23,1 kB) |
 
-Før rå WebGL var Three.js 189 462 byte gzip -9. Etter rå WebGL, før kontrakt 1.1, var kortkoden 16,5 kB summert. Med vind og nedbør er den 20,5 kB. Three.js er fortsatt borte.
+Før rå WebGL var Three.js 189 462 byte gzip -9. Etter rå WebGL, før kontrakt 1.1, var kortkoden 16,5 kB summert. Med vind og nedbør er den 20,5 kB. Med månefase er den 24,0 kB, 3,5 kB mer. Three.js er fortsatt borte. Overflaten er støy og noen ellipser, ikke et bilde.
 
 Kjørt headless i denne virtuelle maskinen, Chrome med SwiftShader. **Dette er ikke en vanlig laptop.** Render-strengen skrives ikke ut. Åpne `bench.html` på egen maskin for tall som gjelder den. Tabellen under er den eldre Three.js-kjøringen. `?freeze=2` holder shader-tiden stille, til sammenligning.
 
@@ -152,7 +159,7 @@ Kortet ligger i `components/weather-card/`, adskilt fra `dist/0x2a.css`. En side
 
 En side som bruker kortet, kopierer en versjonsmerket mappe. Ingenting hentes fra CDN eller GitHub i runtime:
 
-Runtime-filene ligger flatt i `components/weather-card/`. Ingen undermapper. Tillatte endelser i det settet er `.js` og `.css`, pluss `SHA256SUMS`. Det er hele settet:
+Runtime-filene ligger flatt i `components/weather-card/`. Ingen undermapper. Tillatte endelser er `.js`, `.css`, `.glsl`, `.json`, `.woff2`, `.txt` og `.md`, pluss `SHA256SUMS`. Det som kopieres er:
 
 ```
 fps-gate.js
@@ -196,7 +203,7 @@ node scripts/weather-card-sums.mjs --check
 - Temperatur fryser regn til sludd eller snø. Den gjør ikke et snøsymbol om til regn.
 - MET-attribusjon vises bare for vertsnavnet `wim.fm`.
 - Klokken er nettleserens sone, ikke en fast sone.
-- SVG-månen er en sigd med samme bitt som i shaderen. `skyDisc` velger måne om natten og sol ellers. SVG-nedbør heller med vinden, men SVG-skyene driver ikke.
+- Uten `moon` er nattsigden den samme i shader og SVG, valgt med `skyDisc`. Med `moon` har begge fase, rotasjon og plassering. SVG-teksturen er ellipser, ikke shader-støyen. SVG-nedbør heller med vinden, men SVG-skyene driver ikke.
 - `pressure` brukes ikke. Fukt gir bare et svakt dis-slør over 90 %, og ikke når symbolet allerede er tåke.
 - `CompressionStream` på målesiden er ikke gzip -9.
 - Chrome kan føre samme `import()` både som `script` og `fetch` i ressurstidslinjen. Det er fortsatt ett kall.

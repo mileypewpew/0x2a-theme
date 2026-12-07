@@ -253,6 +253,100 @@ export function applyKind(scene, tempC, precipitation) {
   return scene;
 }
 
+const PHASE_KEY = /^[a-z][a-z_]{0,31}$/;
+const DEG = Math.PI / 180;
+
+function inRange(value, min, max) {
+  return typeof value === "number" && Number.isFinite(value) && value >= min && value <= max;
+}
+
+/**
+ * Valgfritt `moon`. Ett felt utenfor intervallet gjør hele objektet fraværende.
+ * phase 0–360, illumination 0–1, age_days 0–31, azimuth 0–360,
+ * elevation −90–90, limb og north −360–360. phase_key er en kort kode.
+ * Ukjente felt, også sted, kopieres ikke.
+ */
+export function readMoon(value) {
+  const moon = asObject(value);
+  if (!moon) return null;
+  if (!inRange(moon.phase, 0, 360)) return null;
+  if (!inRange(moon.illumination, 0, 1)) return null;
+  if (typeof moon.phase_key !== "string" || !PHASE_KEY.test(moon.phase_key)) return null;
+  if (!inRange(moon.age_days, 0, 31)) return null;
+  if (!inRange(moon.azimuth, 0, 360)) return null;
+  if (!inRange(moon.elevation, -90, 90)) return null;
+  if (!inRange(moon.limb, -360, 360)) return null;
+  if (!inRange(moon.north, -360, 360)) return null;
+  return {
+    phase: moon.phase,
+    illumination: moon.illumination,
+    phase_key: moon.phase_key,
+    age_days: moon.age_days,
+    azimuth: moon.azimuth,
+    elevation: moon.elevation,
+    limb: moon.limb,
+    north: moon.north,
+  };
+}
+
+/** Samme brøk som solas asimut og høyde i shaderen. y er fra bunnen. */
+export function moonPlacement(azimuth, elevation) {
+  const x01 = Math.min(0.92, Math.max(0.55, 0.62 + Math.sin(azimuth * DEG) * 0.22));
+  const yLift = Math.min(70, Math.max(0, elevation)) / 70;
+  return { x01, yFromBottom: 0.1 + yLift * 0.76 };
+}
+
+/** Jordskinn bare ved tynn sigd. 1 ved nymåne, 0 fra omtrent en tredjedels belysning. */
+export function moonEarthshine(illumination) {
+  if (typeof illumination !== "number" || !Number.isFinite(illumination)) return 0;
+  return Math.min(1, Math.max(0, (0.34 - illumination) / 0.34));
+}
+
+export function moonUp(moon) {
+  return Boolean(moon) && moon.elevation >= 0;
+}
+
+/**
+ * Lys fra høyre, deretter rotert. limb er mot klokka fra rett opp.
+ * Rotasjonen med klokka er -(limb + 90), som i referansen. x mot høyre, y opp.
+ * Punktet er i enhetssirkelen. Andelen som er sann, er illumination.
+ */
+export function moonLitAt(moon, x, y) {
+  const rot = (-moon.limb - 90) * DEG;
+  const c = Math.cos(rot);
+  const s = Math.sin(rot);
+  const lx = x * c - y * s;
+  const ly = x * s + y * c;
+  const k = 1 - 2 * moon.illumination;
+  const edge = Math.sqrt(Math.max(0, 1 - ly * ly));
+  return lx > k * edge;
+}
+
+/** Mørk del, tegnet med lys fra høyre. y peker ned, som i SVG. */
+export function moonUnlitPolygon(radius, illumination, steps = 16) {
+  const lit = Math.min(1, Math.max(0, illumination));
+  const k = 1 - 2 * lit;
+  const pts = [];
+  for (let i = 0; i <= steps; i += 1) {
+    const a = Math.PI / 2 + (Math.PI * i) / steps;
+    pts.push([radius * Math.cos(a), radius * Math.sin(a)]);
+  }
+  for (let i = 0; i <= steps; i += 1) {
+    const b = -Math.PI / 2 + (Math.PI * i) / steps;
+    pts.push([radius * k * Math.cos(b), radius * Math.sin(b)]);
+  }
+  return pts;
+}
+
+export function moonShadePath(radius, illumination, steps = 14) {
+  const pts = moonUnlitPolygon(radius, illumination, steps);
+  let d = "";
+  for (let i = 0; i < pts.length; i += 1) {
+    d += `${i ? "L" : "M"}${pts[i][0].toFixed(2)} ${pts[i][1].toFixed(2)}`;
+  }
+  return `${d}Z`;
+}
+
 /** Lett dis bare over 90 % og bare når symbolet ikke allerede er tåke. */
 export function hazeAmount(humidity, fog) {
   if (fog || typeof humidity !== "number" || !Number.isFinite(humidity) || humidity < 90) return 0;
@@ -312,6 +406,7 @@ export function resolveWeather(payload, now = Date.now()) {
     updatedText: clockIso ? formatUpdated(clockIso, stale) : "",
     cssVars: tempCssVars(temp),
     sun: sunPair(payload),
+    moon: payload.moon ?? null,
     wind: motion.has ? motion : null,
     precipitation: precipitation
       ? { ...precipitation, mmh: mmPerHour(precipitation) }
@@ -361,6 +456,8 @@ export function parseWeatherPayload(data) {
   const precipitation = readPrecipitation(data.precipitation);
   if (precipitation) payload.precipitation = precipitation;
   if ("humidity" in data) payload.humidity = readHumidity(data.humidity);
+  const moon = readMoon(data.moon);
+  if (moon) payload.moon = moon;
   return { payload };
 }
 
@@ -378,10 +475,14 @@ export function debugFacts(model) {
   const wind = model?.wind;
   const precip = model?.precipitation;
   const sun = model?.sun;
+  const moon = model?.moon;
   return {
     symbol_code: typeof model?.symbolCode === "string" ? model.symbolCode : "",
     is_night: Boolean(scene?.isNight),
     sun_elevation: sun && Number.isFinite(sun.elevation) ? sun.elevation : null,
+    moon_phase: moon && Number.isFinite(moon.phase) ? moon.phase : null,
+    moon_illumination: moon && Number.isFinite(moon.illumination) ? moon.illumination : null,
+    moon_elevation: moon && Number.isFinite(moon.elevation) ? moon.elevation : null,
     wind_speed: wind && Number.isFinite(wind.speed) ? wind.speed : null,
     wind_from: wind && Number.isFinite(wind.from) ? wind.from : null,
     precip_amount: precip && Number.isFinite(precip.amount) ? precip.amount : null,
@@ -405,7 +506,7 @@ function debugNum(value) {
 export function formatDebugOverlay(model, status = {}) {
   const facts = debugFacts(model);
   const fps = Number.isFinite(status.fps) ? status.fps.toFixed(1) : "–";
-  return [
+  const lines = [
     `modus ${debugMode(status.mode)}`,
     `grunn ${status.reason || "–"}`,
     `fps ${fps}`,
@@ -418,7 +519,15 @@ export function formatDebugOverlay(model, status = {}) {
     `precipitation.amount ${debugNum(facts.precip_amount)}`,
     `precipitation.interval_hours ${debugNum(facts.precip_interval_hours)}`,
     `precipitation.kind ${facts.precip_kind || "–"}`,
-  ].join("\n");
+  ];
+  if (model?.moon) {
+    lines.push(
+      `moon.phase ${debugNum(facts.moon_phase)}`,
+      `moon.illumination ${debugNum(facts.moon_illumination)}`,
+      `moon.elevation ${debugNum(facts.moon_elevation)}`,
+    );
+  }
+  return lines.join("\n");
 }
 
 /** Begge må være endelige tall. Ellers brukes den faste solplasseringen. */
