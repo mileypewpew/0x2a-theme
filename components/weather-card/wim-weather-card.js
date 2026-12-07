@@ -11,9 +11,8 @@ import { createQuadRenderer } from "./gl-quad.js";
 import {
   domSurface,
   formatDebugOverlay,
-  moonEarthshine,
+  moonDiscMarkup,
   moonPlacement,
-  moonShadePath,
   moonUp,
   parseWeatherPayload,
   payloadFromFields,
@@ -244,6 +243,7 @@ const FRAGMENT = `
       float rad = 0.086;
       float d = length(m);
       float disc = smoothstep(rad + 0.008, rad - 0.003, d);
+      // Prøvepunkt, y opp. Samme skjermvinkel som SVG rotate(-(limb + 90)).
       float rot = (-uMoonLimb - 90.0) * 0.01745329252;
       float cs = cos(rot);
       float sn = sin(rot);
@@ -456,47 +456,6 @@ const SCENE_SVG = `<svg class="wim-svg" viewBox="0 0 320 200" preserveAspectRati
 
 const MOON_FALLBACK = `<circle class="moon-glow" cx="250" cy="52" r="22"></circle><path class="moon-disc" fill-rule="evenodd" d="M232 52 a18 18 0 1 0 36 0 a18 18 0 1 0 -36 0 M245.5 48.2 a14 14 0 1 0 28 0 a14 14 0 1 0 -28 0"></path>`;
 
-const MOON_MARIA = [
-  [-0.12, 0.18, 0.36, 0.24],
-  [0.22, -0.14, 0.22, 0.15],
-  [-0.26, -0.18, 0.16, 0.12],
-];
-const MOON_CRATERS = [
-  [0.32, 0.28, 0.12],
-  [-0.22, 0.16, 0.09],
-  [0.04, -0.34, 0.08],
-  [-0.3, -0.12, 0.07],
-];
-
-function moonFace(r, mariaClass) {
-  const sw = (r * 0.055).toFixed(2);
-  const maria = MOON_MARIA.map(([x, y, rx, ry]) =>
-    `<ellipse class="${mariaClass}" cx="${(x * r).toFixed(2)}" cy="${(-y * r).toFixed(2)}" rx="${(rx * r).toFixed(2)}" ry="${(ry * r).toFixed(2)}"></ellipse>`,
-  ).join("");
-  const craters = MOON_CRATERS.map(([x, y, rad]) =>
-    `<circle class="moon-crater" cx="${(x * r).toFixed(2)}" cy="${(-y * r).toFixed(2)}" r="${(rad * r).toFixed(2)}" stroke-width="${sw}"></circle>`,
-  ).join("");
-  return maria + craters;
-}
-
-function moonLiveMarkup(r, moon) {
-  const tex = (-moon.north).toFixed(2);
-  const shade = (-moon.limb - 90).toFixed(2);
-  const earth = moonEarthshine(moon.illumination);
-  const spread = 0.06 * Math.min(1, 4 * moon.illumination * (1 - moon.illumination));
-  const umbra = moon.illumination >= 0.985 ? "" : [-1, 0, 1].map((n) => {
-    const lit = Math.min(1, Math.max(0, moon.illumination + n * spread * 0.5));
-    return `<path class="moon-umbra" d="${moonShadePath(r, lit, 12)}"></path>`;
-  }).join("");
-  const earthDisc = earth > 0.02
-    ? `<path class="moon-earth" opacity="${(0.75 * earth).toFixed(2)}" d="${moonShadePath(r, moon.illumination, 12)}"></path>`
-    : "";
-  const earthFace = earth > 0.02
-    ? `<g class="moon-earth-face" opacity="${(0.45 * earth).toFixed(2)}" transform="rotate(${tex})">${moonFace(r, "moon-earth-maria")}</g>`
-    : "";
-  return `<circle class="moon-base" r="${r.toFixed(2)}"></circle><g transform="rotate(${tex})">${moonFace(r, "moon-maria")}</g><g transform="rotate(${shade})">${umbra}${earthDisc}</g>${earthFace}`;
-}
-
 function moonMetrics(link, moon) {
   const place = moonPlacement(moon.azimuth, moon.elevation);
   const rect = link.getBoundingClientRect();
@@ -550,7 +509,7 @@ function syncMoon(rec) {
   group.setAttribute("transform", `translate(${metrics.cx.toFixed(2)} ${metrics.cy.toFixed(2)})`);
   if (group.getAttribute("data-key") !== key) {
     group.setAttribute("data-key", key);
-    group.innerHTML = moonLiveMarkup(metrics.r, moon);
+    group.innerHTML = moonDiscMarkup(metrics.r, moon);
   }
 }
 

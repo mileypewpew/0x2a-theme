@@ -13,9 +13,11 @@ import {
   isStale,
   mapSymbolCode,
   mmPerHour,
+  moonDiscMarkup,
   moonEarthshine,
   moonLitAt,
   moonPlacement,
+  moonTurns,
   moonUnlitPolygon,
   moonUp,
   parseWeatherPayload,
@@ -449,6 +451,17 @@ test("kontrakt 1.2: moon brukes bare når alle felt er i intervall", () => {
   const down = readMoon({ ...MOON, elevation: -8, phase_key: "full", phase: 180, illumination: 1 });
   assert.equal(moonUp(down), false);
   assert.equal(moonUp(readMoon({ ...MOON, elevation: 0 })), true);
+  const absent = parseWeatherPayload({
+    temp: -3,
+    symbol_code: "clearsky_night",
+    updated: "now",
+    is_night: true,
+    moon: null,
+  });
+  assert.equal(absent.error, undefined);
+  assert.equal("moon" in absent.payload, false);
+  assert.equal(resolveWeather(absent.payload, Date.parse("2026-12-07T22:00:00Z")).moon, null);
+  assert.equal(skyDisc(resolveWeather(absent.payload, Date.parse("2026-12-07T22:00:00Z")).scene.period), "moon");
 });
 
 test("månefase: belyst andel, side og jordskinn", () => {
@@ -526,6 +539,9 @@ test("månefiksturer har ingen sted", () => {
     assert.equal(parsed.error, undefined, name);
     assert.equal(parsed.payload.moon.phase_key, raw.moon.phase_key);
     assert.equal(moonUp(parsed.payload.moon), raw.moon.elevation >= 0);
+    const offVertical = Math.min(Math.abs(raw.moon.limb - 90), Math.abs(raw.moon.limb + 90));
+    assert.ok(offVertical >= 25, `${name} limb ${raw.moon.limb}`);
+    assert.ok(Math.abs(raw.moon.north) >= 15, `${name} north ${raw.moon.north}`);
     const model = resolveWeather(parsed.payload, Date.parse("2026-12-07T22:00:00Z"));
     assert.equal(model.scene.period, "night");
     const overlay = formatDebugOverlay(model, { mode: "svg", reason: "reduced-motion", fps: null, precision: "" });
@@ -533,6 +549,98 @@ test("månefiksturer har ingen sted", () => {
     assert.match(overlay, new RegExp(`moon\\.elevation ${raw.moon.elevation}`));
     assert.equal(overlay.includes("source"), false);
   }
+});
+
+function limbTip(limb) {
+  const t = (limb * Math.PI) / 180;
+  return { x: -Math.sin(t), y: Math.cos(t) };
+}
+
+test("lysrand: 0 er opp, 90 er venstre, −90 er høyre", () => {
+  function half(limb) {
+    const moon = { illumination: 0.5, limb };
+    const p = limbTip(limb);
+    assert.equal(moonLitAt(moon, p.x * 0.62, p.y * 0.62), true, `lys ${limb}`);
+    assert.equal(moonLitAt(moon, -p.x * 0.62, -p.y * 0.62), false, `mørk ${limb}`);
+  }
+  half(0);
+  half(90);
+  half(-90);
+  assert.equal(moonLitAt({ illumination: 0.5, limb: 0 }, 0.5, -0.25), false);
+  assert.equal(moonLitAt({ illumination: 0.5, limb: 90 }, 0.5, 0.25), false);
+  assert.equal(moonLitAt({ illumination: 0.5, limb: -90 }, -0.5, 0.25), false);
+
+  const wax = limbTip(-135.8);
+  assert.ok(wax.x > 0.5 && wax.y < -0.5);
+  const waxing = { illumination: 0.209, limb: -135.8 };
+  assert.equal(moonLitAt(waxing, wax.x * 0.9, wax.y * 0.9), true);
+  assert.equal(moonLitAt(waxing, 0, 0.9), false);
+  assert.equal(moonLitAt(waxing, -wax.x * 0.9, -wax.y * 0.9), false);
+
+  const wan = limbTip(131.1);
+  assert.ok(wan.x < -0.5 && wan.y < -0.4);
+  const waning = { illumination: 0.137, limb: 131.1 };
+  assert.equal(moonLitAt(waning, wan.x * 0.9, wan.y * 0.9), true);
+  assert.equal(moonLitAt(waning, 0.9, 0), false);
+
+  const ex = limbTip(118.5);
+  assert.ok(ex.x < -0.8 && ex.y < -0.4 && ex.y > -0.6);
+  const example = { illumination: 0.243, limb: 118.5, north: 30.9 };
+  assert.equal(moonLitAt(example, ex.x * 0.88, ex.y * 0.88), true);
+  assert.equal(moonLitAt(example, -ex.x * 0.88, -ex.y * 0.88), false);
+  assert.equal(moonUp({ ...example, elevation: -37.9 }), false);
+  assert.equal(moonUp({ ...example, elevation: 30 }), true);
+});
+
+test("svg og shader bruker samme skjermvinkel", () => {
+  function svgRotate(x, y, deg) {
+    const a = (deg * Math.PI) / 180;
+    const c = Math.cos(a);
+    const s = Math.sin(a);
+    return [x * c - y * s, x * s + y * c];
+  }
+  for (const limb of [0, 90, -90, -135.8, 131.1, 118.5]) {
+    const moon = { illumination: 0.35, limb, north: limb === 118.5 ? 30.9 : -43 };
+    const turn = moonTurns(moon);
+    assert.equal(turn.shade, -limb - 90);
+    assert.equal(turn.surface, -moon.north);
+    const [sx, syDown] = svgRotate(1, 0, turn.shade);
+    const x = sx;
+    const y = -syDown;
+    const len = Math.hypot(x, y);
+    const tip = limbTip(limb);
+    assert.ok(Math.abs(x / len - tip.x) < 1e-9, `svg x ${limb}`);
+    assert.ok(Math.abs(y / len - tip.y) < 1e-9, `svg y ${limb}`);
+    assert.equal(moonLitAt(moon, tip.x * 0.7, tip.y * 0.7), true, `shader ${limb}`);
+    const n = (moon.north * Math.PI) / 180;
+    const cn = Math.cos(n);
+    const sn = Math.sin(n);
+    const mx = tip.x;
+    const my = tip.y;
+    const texX = mx * cn + my * sn;
+    const texY = -mx * sn + my * cn;
+    if (limb === 118.5) {
+      const pole = limbTip(moon.north);
+      const px = pole.x * cn + pole.y * sn;
+      const py = -pole.x * sn + pole.y * cn;
+      assert.ok(Math.abs(px) < 1e-9 && Math.abs(py - 1) < 1e-9);
+    }
+    assert.equal(Number.isFinite(texX + texY), true);
+  }
+  const html = moonDiscMarkup(18, { illumination: 0.243, limb: 118.5, north: 30.9 });
+  assert.match(html, /transform="rotate\(-208\.50\)"/);
+  assert.match(html, /transform="rotate\(-30\.90\)"/);
+  assert.equal(html.includes('transform="rotate(0.00)"'), false);
+  assert.match(html, /class="moon-umbra"/);
+  const card = readFileSync(new URL("./wim-weather-card.js", import.meta.url), "utf8");
+  assert.match(card, /group\.innerHTML = moonDiscMarkup\(metrics\.r, moon\)/);
+  assert.match(card, /uMoonLimb: rec\.model\.moon \? rec\.model\.moon\.limb : -90/);
+  assert.match(card, /uMoonNorth: rec\.model\.moon \? rec\.model\.moon\.north : 0/);
+  assert.match(card, /float rot = \(-uMoonLimb - 90\.0\) \* 0\.01745329252/);
+  assert.match(card, /vec2 q = vec2\(m\.x \* cs - m\.y \* sn, m\.x \* sn \+ m\.y \* cs\) \/ rad/);
+  assert.match(card, /float lit = smoothstep\(-soft, soft, q\.x - k \* edge\)/);
+  assert.match(card, /float nr = uMoonNorth \* 0\.01745329252/);
+  assert.match(card, /vec2 tex = vec2\(m\.x \* cn \+ m\.y \* sn2, -m\.x \* sn2 \+ m\.y \* cn\) \/ rad/);
 });
 
 test("shaderen beholder sigden uten moon", () => {
