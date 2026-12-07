@@ -19,6 +19,12 @@ import {
   resolveWeather,
   skyDisc,
 } from "./weather-data.js";
+import {
+  mountPlaceControls,
+  readPlace,
+  subscribePlace,
+  weatherQuery,
+} from "./weather-place.js";
 
 const FRAGMENT = `
   uniform float uTime;
@@ -1021,6 +1027,35 @@ function paintDebug() {
   }
 }
 
+function placeStorage() {
+  try {
+    return localStorage;
+  } catch {
+    return null;
+  }
+}
+
+function syncPlaceUi(rec) {
+  const blocked = rec.el.hasAttribute("no-location-picker");
+  if (blocked) {
+    rec.placeUi?.destroy();
+    rec.placeUi = null;
+    rec.unplace?.();
+    rec.unplace = null;
+    rec.el.querySelector(":scope > .wim-gear")?.remove();
+    rec.el.querySelector(":scope > .wim-place-panel")?.remove();
+    return;
+  }
+  if (rec.placeUi) return;
+  rec.placeUi = mountPlaceControls(rec.el, {
+    storage: placeStorage(),
+    weatherSrc: () => rec.el.getAttribute("src") || "",
+  });
+  rec.unplace = subscribePlace(() => {
+    if (rec.el.isConnected) rec.el._boot();
+  });
+}
+
 function fromWimFm(src) {
   try {
     return new URL(src, document.baseURI).hostname === "wim.fm";
@@ -1056,9 +1091,22 @@ function applyDom(rec) {
     if (fromWimFm(sourceUrl)) bits.push("Data fra MET Norway / Yr");
     meta.textContent = bits.join(" · ");
   }
+  const place = readPlace(placeStorage());
+  let placeNode = host.querySelector(".wim-place");
+  if (place?.name) {
+    if (!placeNode) {
+      placeNode = document.createElement("p");
+      placeNode.className = "wim-place";
+      host.querySelector(".summary")?.insertAdjacentElement("afterend", placeNode);
+    }
+    placeNode.textContent = place.name;
+  } else {
+    placeNode?.remove();
+  }
   const title = textOf(host, "h3") || "Vær";
   const url = textOf(host, ".url");
   const parts = [title, `${surface.texts[1]}, ${surface.texts[0]}`];
+  if (place?.name) parts.push(place.name);
   if (surface.texts[2]) parts.push(surface.texts[2]);
   if (url) parts.push(url);
   link.setAttribute("aria-label", parts.join(". "));
@@ -1168,7 +1216,7 @@ function fieldsFromElement(el) {
 
 class WimWeatherCard extends HTMLElement {
   static get observedAttributes() {
-    return ["symbol-code", "temp", "is-night", "updated", "src", "sun-azimuth", "sun-elevation"];
+    return ["symbol-code", "temp", "is-night", "updated", "src", "sun-azimuth", "sun-elevation", "no-location-picker"];
   }
 
   connectedCallback() {
@@ -1197,6 +1245,8 @@ class WimWeatherCard extends HTMLElement {
     io?.unobserve(this);
     rec.ro?.disconnect();
     rec.moonRo?.disconnect();
+    rec.placeUi?.destroy();
+    rec.unplace?.();
     if (rec.debug) debugCards -= 1;
     records.delete(this);
     if (![...records.values()].some((item) => item.mode === "webgl" || item.mode === "pending")) {
@@ -1229,8 +1279,12 @@ class WimWeatherCard extends HTMLElement {
     const rec = records.get(this);
     if (!rec) return;
     syncDebug(rec);
+    syncPlaceUi(rec);
+    rec.placeUi?.syncTheme();
     const attr = fieldsFromElement(this);
     const src = this.getAttribute("src");
+    const place = readPlace(placeStorage());
+    const requestUrl = src ? weatherQuery(src, place) : "";
     if (attr?.payload) {
       rec.model = resolveWeather(attr.payload);
       rec.sourceUrl = "";
@@ -1243,14 +1297,14 @@ class WimWeatherCard extends HTMLElement {
     }
     let result;
     try {
-      result = await loadUrl(src);
+      result = await loadUrl(requestUrl);
     } catch {
       result = { error: "network" };
     }
     if (!this._alive || token !== this._token || !records.has(this)) return;
     if (result.payload) {
       rec.model = resolveWeather(result.payload);
-      rec.sourceUrl = src;
+      rec.sourceUrl = requestUrl;
       applyDom(rec);
       syncGraphics(rec);
       return;

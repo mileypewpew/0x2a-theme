@@ -1,0 +1,54 @@
+{
+  "contract": "geocode-1.0",
+  "results": [
+    {
+      "name": "Examplefjell",
+      "context": "Example kommune, Example fylke",
+      "type": "fjell",
+      "lat": 60.0,
+      "lon": 10.0,
+      "source": "kartverket"
+    },
+    {
+      "name": "Bergen",
+      "context": "Vestland, Norge",
+      "type": "by",
+      "lat": 60.39,
+      "lon": 5.32,
+      "source": "kartverket"
+    },
+    {
+      "name": "Trondheim",
+      "context": "Trøndelag, Norge",
+      "type": "by",
+      "lat": 63.43,
+      "lon": 10.4,
+      "source": "kartverket"
+    },
+    {
+      "name": "Tromsø",
+      "context": "Troms, Norge",
+      "type": "by",
+      "lat": 69.65,
+      "lon": 18.96,
+      "source": "kartverket"
+    },
+    {
+      "name": "Stavanger",
+      "context": "Rogaland, Norge",
+      "type": "by",
+      "lat": 58.97,
+      "lon": 5.73,
+      "source": "kartverket"
+    },
+    {
+      "name": "Ålesund",
+      "context": "Møre og Romsdal, Norge",
+      "type": "by",
+      "lat": 62.47,
+      "lon": 6.15,
+      "source": "kartverket"
+    }
+  ],
+  "attribution": ["© Kartverket"]
+}
