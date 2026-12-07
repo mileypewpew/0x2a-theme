@@ -10,11 +10,27 @@ wim-weather-card,
 }
 
 wim-weather-card {
+  --scene-text: #191a2e;
+  --scene-muted: #575a72;
+  --scene-scrim: #e8e6f4;
   display: flex;
   flex: 1 1 auto;
   flex-direction: column;
   width: 100%;
   min-width: 0;
+  position: relative;
+}
+
+wim-weather-card:has(.wim-card[data-period="twilight"]) {
+  --scene-text: #e8e9f3;
+  --scene-muted: #a4a8c0;
+  --scene-scrim: #2a2540;
+}
+
+wim-weather-card:has(.wim-card[data-period="night"]) {
+  --scene-text: #e8e9f3;
+  --scene-muted: #a4a8c0;
+  --scene-scrim: #161422;
 }
 
 .card.wim-card {
@@ -161,10 +177,15 @@ wim-weather-card[data-painted="1"][data-scene="webgl"] .wim-svg {
   color: var(--scene-muted);
 }
 
-.wim-meta {
+.wim-meta,
+.wim-place {
   margin: 0;
   font-size: 0.75rem;
   line-height: 1.35;
+}
+
+.wim-place {
+  color: var(--scene-muted);
 }
 
 .wim-card[data-status="stale"] .wim-meta {
@@ -298,6 +319,135 @@ wim-weather-card[data-painted="1"][data-scene="webgl"] .wim-svg {
   94% { opacity: 0.95; }
 }
 
+.wim-gear {
+  position: absolute;
+  z-index: 5;
+  top: 0.55rem;
+  right: 0.55rem;
+  display: grid;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--scene-scrim, #161422) 82%, transparent);
+  color: var(--scene-text, #e8e9f3);
+  opacity: 0;
+  cursor: pointer;
+}
+
+wim-weather-card:hover .wim-gear,
+wim-weather-card:focus-within .wim-gear,
+.wim-gear[aria-expanded="true"] {
+  opacity: 1;
+}
+
+.wim-gear:focus-visible,
+.wim-place-panel button:focus-visible,
+.wim-place-panel input:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.wim-place-panel {
+  --wim-place-muted: var(--scene-muted, #a4a8c0);
+  position: absolute;
+  z-index: 6;
+  top: 2.75rem;
+  right: 0.55rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  width: min(16.5rem, calc(100% - 1.1rem));
+  max-height: min(36rem, calc(100vh - 4rem));
+  margin: 0;
+  padding: 0.65rem;
+  overflow: auto;
+  border-radius: 12px;
+  background: var(--scene-scrim, #161422);
+  color: var(--scene-text, #e8e9f3);
+  box-shadow: var(--shadow-lift);
+  font-size: 0.8125rem;
+  line-height: 1.35;
+}
+
+.wim-place-panel[hidden] {
+  display: none;
+}
+
+.wim-place-current,
+.wim-place-msg,
+.wim-place-credit {
+  margin: 0;
+}
+
+.wim-place-current,
+.wim-place-msg,
+.wim-place-credit,
+.wim-place-hit {
+  color: var(--wim-place-muted);
+}
+
+.wim-place-form,
+.wim-place-hits {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.wim-place-field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+}
+
+.wim-place-panel button,
+.wim-place-panel input {
+  margin: 0;
+  border: 1px solid color-mix(in srgb, currentColor 28%, transparent);
+  border-radius: 8px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  line-height: 1.3;
+}
+
+.wim-place-panel input,
+.wim-place-geo,
+.wim-place-form button,
+.wim-place-reset,
+.wim-place-hit {
+  padding: 0.35rem 0.5rem;
+}
+
+.wim-place-hit {
+  text-align: left;
+  cursor: pointer;
+}
+
+.wim-place-credit:empty,
+.wim-place-msg:empty,
+.wim-place-current:empty {
+  display: none;
+}
+
+.wim-place-credit {
+  white-space: pre-line;
+}
+
+@media (hover: none) {
+  .wim-gear {
+    opacity: 0.55;
+  }
+
+  wim-weather-card:focus-within .wim-gear,
+  .wim-gear[aria-expanded="true"] {
+    opacity: 1;
+  }
+}
+
 .wim-debug {
   position: absolute;
   z-index: 4;
@@ -328,6 +478,10 @@ wim-weather-card[data-static="1"] .wim-svg .bolt {
 @media (prefers-reduced-motion: reduce) {
   .card.wim-card:hover {
     transform: none;
+  }
+
+  .wim-gear {
+    transition: none;
   }
 
   .wim-svg .sun-rays,

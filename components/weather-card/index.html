@@ -597,6 +597,32 @@
           </li>
         </ul>
       </section>
+      <section class="panel" id="posisjon" aria-labelledby="posisjon-tittel">
+        <h2 id="posisjon-tittel">Sted</h2>
+        <p class="note">Tannhjulet ligger i hjørnet. Søket går først når du trykker Søk eller Enter. Kortet husker navnet selv. Spørringen til været er bare <code>lat</code> og <code>lon</code>, rundet til to desimaler.</p>
+        <ul class="cards">
+          <li>
+            <figure>
+              <wim-weather-card id="pos-dag" src="fixtures/now.json">
+                <a class="card wim-card" href="https://example.org/vaer" aria-label="Vær. Delvis skyet, 4,6 °C. example.org">
+                  <div class="wim-copy"><h3>Vær</h3><p class="wim-temp">4,6 °C</p><p class="summary">Delvis skyet</p><span class="url">example.org</span><p class="wim-meta">Oppdatert 20:40</p></div>
+                </a>
+              </wim-weather-card>
+              <figcaption>stedvelger · dag</figcaption>
+            </figure>
+          </li>
+          <li>
+            <figure>
+              <wim-weather-card id="pos-natt" src="fixtures/moon-new.json">
+                <a class="card wim-card" href="https://example.org/vaer" aria-label="Vær. Klart, natt, −3,0 °C. example.org">
+                  <div class="wim-copy"><h3>Vær</h3><p class="wim-temp">−3,0 °C</p><p class="summary">Klart, natt</p><span class="url">example.org</span><p class="wim-meta">Oppdatert nå</p></div>
+                </a>
+              </wim-weather-card>
+              <figcaption>stedvelger · natt</figcaption>
+            </figure>
+          </li>
+        </ul>
+      </section>
     </main>
     <script type="module" src="wim-weather-card.js"></script>
   </body>
