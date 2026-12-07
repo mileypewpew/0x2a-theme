@@ -13,8 +13,14 @@ import {
   isStale,
   mapSymbolCode,
   mmPerHour,
+  moonEarthshine,
+  moonLitAt,
+  moonPlacement,
+  moonUnlitPolygon,
+  moonUp,
   parseWeatherPayload,
   payloadFromFields,
+  readMoon,
   readPrecipitation,
   readWind,
   resolveWeather,
@@ -314,6 +320,9 @@ test("feilsøkingslag tar ikke med source", () => {
   const facts = debugFacts(model);
   assert.deepEqual(Object.keys(facts).sort(), [
     "is_night",
+    "moon_elevation",
+    "moon_illumination",
+    "moon_phase",
     "precip_amount",
     "precip_interval_hours",
     "precip_kind",
@@ -322,7 +331,9 @@ test("feilsøkingslag tar ikke med source", () => {
     "wind_from",
     "wind_speed",
   ]);
+  assert.equal(facts.moon_phase, null);
   const text = formatDebugOverlay(model, { mode: "webgl", reason: "", fps: 60, precision: "highp" });
+  assert.equal(text.includes("moon.phase"), false);
   assert.equal(text.includes("hemmelig"), false);
   assert.equal(text.includes("location"), false);
   assert.equal(text.includes("59.91"), false);
@@ -348,6 +359,188 @@ test("feilsøkingslag tar ikke med source", () => {
   assert.equal(night.condition, "Kraftig regn, natt");
   assert.equal(skyDisc(night.scene.period), "moon");
   assert.equal(formatDebugOverlay(night, { mode: "svg", reason: "low-fps", fps: null, precision: "" }).includes("location"), false);
+});
+
+const MOON = {
+  phase: 45,
+  illumination: 0.15,
+  phase_key: "waxing_crescent",
+  age_days: 3.7,
+  azimuth: 120,
+  elevation: 46,
+  limb: -90,
+  north: 14,
+};
+
+test("kontrakt 1.2: moon brukes bare når alle felt er i intervall", () => {
+  assert.equal(readMoon(undefined), null);
+  assert.equal(readMoon(null), null);
+  assert.equal(readMoon([]), null);
+  assert.equal(readMoon("full"), null);
+  assert.deepEqual(readMoon(MOON), MOON);
+  assert.equal(readMoon({ ...MOON, phase: 360 }).phase, 360);
+  assert.equal(readMoon({ ...MOON, phase: -0.01 }), null);
+  assert.equal(readMoon({ ...MOON, phase: 360.01 }), null);
+  assert.equal(readMoon({ ...MOON, phase: Number.NaN }), null);
+  assert.equal(readMoon({ ...MOON, illumination: 1 }).illumination, 1);
+  assert.equal(readMoon({ ...MOON, illumination: 1.001 }), null);
+  assert.equal(readMoon({ ...MOON, illumination: "0.5" }), null);
+  assert.equal(readMoon({ ...MOON, phase_key: "Waxing" }), null);
+  assert.equal(readMoon({ ...MOON, phase_key: "" }), null);
+  assert.equal(readMoon({ ...MOON, phase_key: "waxing crescent" }), null);
+  assert.equal(readMoon({ ...MOON, age_days: -1 }), null);
+  assert.equal(readMoon({ ...MOON, age_days: 31.1 }), null);
+  assert.equal(readMoon({ ...MOON, azimuth: -1 }), null);
+  assert.equal(readMoon({ ...MOON, azimuth: 360 }).azimuth, 360);
+  assert.equal(readMoon({ ...MOON, elevation: -90 }).elevation, -90);
+  assert.equal(readMoon({ ...MOON, elevation: 90.1 }), null);
+  assert.equal(readMoon({ ...MOON, limb: 400 }), null);
+  assert.equal(readMoon({ ...MOON, north: -360 }).north, -360);
+  assert.equal(readMoon({ ...MOON, limb: undefined }), null);
+  const dirty = {
+    ...MOON,
+    location: { name: "qxloc", lat: 59.9, lon: 10.7 },
+    note: "hemmelig",
+  };
+  const clean = readMoon(dirty);
+  assert.equal("location" in clean, false);
+  assert.equal("note" in clean, false);
+  assert.equal(JSON.stringify(clean).includes("qxloc"), false);
+  const parsed = parseWeatherPayload({
+    contract: "1.2",
+    temp: -3,
+    symbol_code: "clearsky_night",
+    updated: "now",
+    is_night: true,
+    sun_azimuth: 200,
+    sun_elevation: -35,
+    moon: dirty,
+    source: PLACE,
+    pressure: 1002,
+  });
+  assert.equal("source" in parsed.payload, false);
+  assert.deepEqual(parsed.payload.moon, MOON);
+  const model = resolveWeather(parsed.payload, Date.parse("2026-12-07T22:00:00Z"));
+  assert.equal(model.condition, "Klart, natt");
+  assert.equal(model.moon.phase_key, "waxing_crescent");
+  assert.equal(moonUp(model.moon), true);
+  const blob = JSON.stringify({ payload: parsed.payload, model, surface: domSurface(model) });
+  assert.equal(blob.includes("qxloc"), false);
+  assert.equal(blob.includes("location"), false);
+  assert.equal(blob.includes("59.9"), false);
+  const broken = parseWeatherPayload({
+    temp: -3,
+    symbol_code: "clearsky_night",
+    updated: "now",
+    is_night: true,
+    moon: { ...MOON, illumination: 2 },
+  });
+  assert.equal("moon" in broken.payload, false);
+  const plain = resolveWeather(broken.payload, Date.parse("2026-12-07T22:00:00Z"));
+  assert.equal(plain.moon, null);
+  assert.equal(plain.scene.visual, "moon");
+  const text = formatDebugOverlay(model, { mode: "webgl", reason: "", fps: 60, precision: "highp" });
+  assert.match(text, /moon\.phase 45/);
+  assert.match(text, /moon\.illumination 0\.15/);
+  assert.match(text, /moon\.elevation 46/);
+  assert.equal(text.includes("qxloc"), false);
+  assert.equal(text.includes("source"), false);
+  assert.equal(text.includes("north"), false);
+  const down = readMoon({ ...MOON, elevation: -8, phase_key: "full", phase: 180, illumination: 1 });
+  assert.equal(moonUp(down), false);
+  assert.equal(moonUp(readMoon({ ...MOON, elevation: 0 })), true);
+});
+
+test("månefase: belyst andel, side og jordskinn", () => {
+  function fraction(moon) {
+    const n = 96;
+    let lit = 0;
+    let total = 0;
+    for (let iy = 0; iy < n; iy += 1) {
+      for (let ix = 0; ix < n; ix += 1) {
+        const x = -1 + ((ix + 0.5) * 2) / n;
+        const y = -1 + ((iy + 0.5) * 2) / n;
+        if (x * x + y * y > 1) continue;
+        total += 1;
+        if (moonLitAt(moon, x, y)) lit += 1;
+      }
+    }
+    return lit / total;
+  }
+  for (const illumination of [0, 0.15, 0.5, 0.8, 1]) {
+    const moon = { ...MOON, illumination, limb: -90 };
+    assert.ok(Math.abs(fraction(moon) - illumination) < 0.02, `andel ${illumination} ble ${fraction(moon)}`);
+  }
+  const waxing = { ...MOON, illumination: 0.5, limb: -90 };
+  const waning = { ...MOON, illumination: 0.5, limb: 90 };
+  assert.equal(moonLitAt(waxing, 0.4, 0), true);
+  assert.equal(moonLitAt(waxing, -0.4, 0), false);
+  assert.equal(moonLitAt(waning, -0.4, 0), true);
+  assert.equal(moonLitAt(waning, 0.4, 0), false);
+  const crescent = { ...MOON, illumination: 0.15, limb: -90 };
+  assert.equal(moonLitAt(crescent, 0.92, 0), true);
+  assert.equal(moonLitAt(crescent, 0, 0), false);
+  const left = { ...MOON, illumination: 0.15, limb: 90 };
+  assert.equal(moonLitAt(left, -0.92, 0), true);
+  assert.equal(moonLitAt(left, 0.92, 0), false);
+  const up = { ...MOON, illumination: 0.5, limb: 0 };
+  assert.equal(moonLitAt(up, 0, 0.4), true);
+  assert.equal(moonLitAt(up, 0, -0.4), false);
+  assert.equal(moonEarthshine(0), 1);
+  assert.equal(moonEarthshine(0.15) > 0.5, true);
+  assert.equal(moonEarthshine(0.34), 0);
+  assert.equal(moonEarthshine(1), 0);
+  assert.deepEqual(moonPlacement(90, 0), { x01: 0.84, yFromBottom: 0.1 });
+  assert.equal(moonPlacement(270, 35).x01, 0.55);
+  assert.ok(Math.abs(moonPlacement(0, 35).yFromBottom - 0.48) < 1e-9);
+  assert.equal(moonPlacement(180, 80).yFromBottom, 0.86);
+  const area = (illumination) => {
+    const pts = moonUnlitPolygon(1, illumination, 48);
+    let a = 0;
+    for (let i = 0; i < pts.length; i += 1) {
+      const j = (i + 1) % pts.length;
+      a += pts[i][0] * pts[j][1] - pts[j][0] * pts[i][1];
+    }
+    return Math.abs(a) / 2 / Math.PI;
+  };
+  for (const illumination of [0, 0.15, 0.5, 0.8, 1]) {
+    assert.ok(Math.abs(area(illumination) - (1 - illumination)) < 0.03, `mørk ${illumination}`);
+  }
+});
+
+test("månefiksturer har ingen sted", () => {
+  for (const name of [
+    "moon-new.json",
+    "moon-waxing-crescent.json",
+    "moon-first-quarter.json",
+    "moon-full.json",
+    "moon-waning-crescent.json",
+    "moon-below.json",
+  ]) {
+    const raw = JSON.parse(readFileSync(new URL(`./fixtures/${name}`, import.meta.url), "utf8"));
+    const blob = JSON.stringify(raw);
+    assert.equal(blob.includes("location"), false, name);
+    assert.equal(blob.includes("lat"), false, name);
+    assert.equal(blob.includes("lon"), false, name);
+    const parsed = parseWeatherPayload(raw);
+    assert.equal(parsed.error, undefined, name);
+    assert.equal(parsed.payload.moon.phase_key, raw.moon.phase_key);
+    assert.equal(moonUp(parsed.payload.moon), raw.moon.elevation >= 0);
+    const model = resolveWeather(parsed.payload, Date.parse("2026-12-07T22:00:00Z"));
+    assert.equal(model.scene.period, "night");
+    const overlay = formatDebugOverlay(model, { mode: "svg", reason: "reduced-motion", fps: null, precision: "" });
+    assert.match(overlay, new RegExp(`moon\\.phase ${raw.moon.phase}`));
+    assert.match(overlay, new RegExp(`moon\\.elevation ${raw.moon.elevation}`));
+    assert.equal(overlay.includes("source"), false);
+  }
+});
+
+test("shaderen beholder sigden uten moon", () => {
+  const src = readFileSync(new URL("./wim-weather-card.js", import.meta.url), "utf8");
+  assert.match(src, /vec2 moonPos = vec2\(aspect \* 0\.80, 0\.74\)/);
+  assert.match(src, /uHasMoon < 0\.5/);
+  assert.match(src, /uMoonEl >= 0\.0/);
+  assert.match(src, /M232 52 a18 18 0 1 0 36 0 a18 18 0 1 0 -36 0 M245\.5 48\.2 a14 14 0 1 0 28 0 a14 14 0 1 0 -28 0/);
 });
 
 test("tekst mot scrim holder AA", () => {

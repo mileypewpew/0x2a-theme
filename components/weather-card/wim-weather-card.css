@@ -184,8 +184,15 @@ wim-weather-card[data-painted="1"][data-scene="webgl"] .wim-svg {
   transform-origin: 0 0;
   animation: wim-spin 80s linear infinite;
 }
-.wim-svg .moon-disc { fill: var(--moon-fill); }
+.wim-svg .moon-disc,
+.wim-svg .moon-base { fill: var(--moon-fill); }
 .wim-svg .moon-glow { fill: rgb(238 240 255 / 0.22); }
+.wim-svg .moon-maria { fill: #9aa3c2; }
+.wim-svg .moon-crater { fill: none; stroke: #e4e8f4; }
+.wim-svg .moon-umbra { fill: #070910; opacity: 0.62; }
+.wim-svg .moon-earth { fill: #3a4d68; }
+.wim-svg .moon-earth-maria { fill: #6a7894; }
+.wim-svg .moon-earth-face .moon-crater { stroke: #8fa0ba; }
 .wim-svg .star { fill: var(--star); }
 .wim-svg .star { animation: wim-twinkle 3.2s ease-in-out infinite alternate; }
 .wim-svg .cloud {
@@ -224,6 +231,8 @@ wim-weather-card[data-painted="1"][data-scene="webgl"] .wim-svg {
 .wim-card[data-sky="moon"] .night-only { display: inline; }
 .wim-card[data-sky="sun"] .night-only { display: none; }
 .wim-card[data-sky="sun"] .day-only { display: inline; }
+.wim-card[data-moon="down"] .moon { display: none; }
+.wim-card[data-moon="up"] .moon { display: inline; }
 
 .wim-card[data-cloudiness="0"] .cloud { display: none; }
 .wim-card[data-cloudiness="1"] .cloud-b,
@@ -302,7 +311,7 @@ wim-weather-card[data-painted="1"][data-scene="webgl"] .wim-svg {
   color: #e8e9f3;
   font-family: ui-monospace, monospace;
   font-size: 9px;
-  line-height: 1.35;
+  line-height: 1.22;
   white-space: pre;
   pointer-events: none;
 }

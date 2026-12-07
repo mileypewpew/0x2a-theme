@@ -14,7 +14,7 @@
       <p class="kicker">0x2a-theme 0.1.0 · prototype</p>
       <h1>Værkort</h1>
       <p class="scheme">Aktivt sidetema: <span class="only-light">lyst</span><span class="only-dark">mørkt</span>. Selve været har eget lys.</p>
-      <p class="intro">Hvert kort er én lenke. Teksten ligger i HTML og kan leses uten JavaScript. Scenen er bare bakgrunn. Shaderen brukes når WebGL finnes og bevegelse er tillatt. Ellers vises SVG. <code>is_night</code> styrer teksten. Solhøyde og asimut brukes bare når begge er tall. Vind og nedbør fra kontrakt 1.1 endrer helling, fart og tetthet. Sted i svaret vises aldri.</p>
+      <p class="intro">Hvert kort er én lenke. Teksten ligger i HTML og kan leses uten JavaScript. Scenen er bare bakgrunn. Shaderen brukes når WebGL finnes og bevegelse er tillatt. Ellers vises SVG. <code>is_night</code> styrer teksten. Solhøyde og asimut brukes bare når begge er tall. Vind og nedbør fra kontrakt 1.1 endrer helling, fart og tetthet. Kontrakt 1.2 kan ha en måne. Uten den står nattsigden som før. Sted i svaret vises aldri.</p>
     </header>
     <main class="wrap">
       <section class="panel" id="tilstander" aria-labelledby="tilstander-tittel">
@@ -517,6 +517,82 @@
                 </a>
               </wim-weather-card>
               <figcaption>snø i vind fra vest</figcaption>
+            </figure>
+          </li>
+        </ul>
+      </section>
+      <section class="panel" id="mane" aria-labelledby="mane-tittel">
+        <h2 id="mane-tittel">Måne</h2>
+        <p class="note">Kontrakt 1.2, lokale fiksturer. Uten <code>moon</code> står nattsigden som før. Under horisonten tegnes ingen skive. <code>data-debug</code> viser fase, belysning og høyde, aldri <code>source</code>.</p>
+        <ul class="cards">
+          <li>
+            <figure>
+              <wim-weather-card id="mane-new" src="fixtures/moon-new.json">
+                <a class="card wim-card" href="https://example.org/vaer" aria-label="Vær. Klart, natt, −3,0 °C. example.org">
+                  <div class="wim-copy"><h3>Vær</h3><p class="wim-temp">−3,0 °C</p><p class="summary">Klart, natt</p><span class="url">example.org</span><p class="wim-meta">Oppdatert nå</p></div>
+                </a>
+              </wim-weather-card>
+              <figcaption>nymåne · fase 0° · belysning 0</figcaption>
+            </figure>
+          </li>
+          <li>
+            <figure>
+              <wim-weather-card id="mane-waxing_crescent" src="fixtures/moon-waxing-crescent.json">
+                <a class="card wim-card" href="https://example.org/vaer" aria-label="Vær. Klart, natt, −3,0 °C. example.org">
+                  <div class="wim-copy"><h3>Vær</h3><p class="wim-temp">−3,0 °C</p><p class="summary">Klart, natt</p><span class="url">example.org</span><p class="wim-meta">Oppdatert nå</p></div>
+                </a>
+              </wim-weather-card>
+              <figcaption>voksende sigd · høyre side lys</figcaption>
+            </figure>
+          </li>
+          <li>
+            <figure>
+              <wim-weather-card id="mane-first_quarter" src="fixtures/moon-first-quarter.json">
+                <a class="card wim-card" href="https://example.org/vaer" aria-label="Vær. Klart, natt, −3,0 °C. example.org">
+                  <div class="wim-copy"><h3>Vær</h3><p class="wim-temp">−3,0 °C</p><p class="summary">Klart, natt</p><span class="url">example.org</span><p class="wim-meta">Oppdatert nå</p></div>
+                </a>
+              </wim-weather-card>
+              <figcaption>første kvarter · halv, lys til høyre</figcaption>
+            </figure>
+          </li>
+          <li>
+            <figure>
+              <wim-weather-card id="mane-full" src="fixtures/moon-full.json">
+                <a class="card wim-card" href="https://example.org/vaer" aria-label="Vær. Klart, natt, −3,0 °C. example.org">
+                  <div class="wim-copy"><h3>Vær</h3><p class="wim-temp">−3,0 °C</p><p class="summary">Klart, natt</p><span class="url">example.org</span><p class="wim-meta">Oppdatert nå</p></div>
+                </a>
+              </wim-weather-card>
+              <figcaption>fullmåne · fase 180°</figcaption>
+            </figure>
+          </li>
+          <li>
+            <figure>
+              <wim-weather-card id="mane-waning_crescent" src="fixtures/moon-waning-crescent.json">
+                <a class="card wim-card" href="https://example.org/vaer" aria-label="Vær. Klart, natt, −3,0 °C. example.org">
+                  <div class="wim-copy"><h3>Vær</h3><p class="wim-temp">−3,0 °C</p><p class="summary">Klart, natt</p><span class="url">example.org</span><p class="wim-meta">Oppdatert nå</p></div>
+                </a>
+              </wim-weather-card>
+              <figcaption>avtakende sigd · venstre side lys</figcaption>
+            </figure>
+          </li>
+          <li>
+            <figure>
+              <wim-weather-card id="mane-below" src="fixtures/moon-below.json">
+                <a class="card wim-card" href="https://example.org/vaer" aria-label="Vær. Klart, natt, −3,0 °C. example.org">
+                  <div class="wim-copy"><h3>Vær</h3><p class="wim-temp">−3,0 °C</p><p class="summary">Klart, natt</p><span class="url">example.org</span><p class="wim-meta">Oppdatert nå</p></div>
+                </a>
+              </wim-weather-card>
+              <figcaption>høyde −8° · ingen skive</figcaption>
+            </figure>
+          </li>
+          <li>
+            <figure>
+              <wim-weather-card id="mane-debug" src="fixtures/moon-waxing-crescent.json" data-debug>
+                <a class="card wim-card" href="https://example.org/vaer" aria-label="Vær. Klart, natt, −3,0 °C. example.org">
+                  <div class="wim-copy"><h3>Vær</h3><p class="wim-temp">−3,0 °C</p><p class="summary">Klart, natt</p><span class="url">example.org</span><p class="wim-meta">Oppdatert nå</p></div>
+                </a>
+              </wim-weather-card>
+              <figcaption><code>data-debug</code> · fase, belysning, høyde</figcaption>
             </figure>
           </li>
         </ul>
