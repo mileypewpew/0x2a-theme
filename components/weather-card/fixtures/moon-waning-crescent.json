@@ -7,13 +7,13 @@
   "sun_azimuth": 200,
   "sun_elevation": -35,
   "moon": {
-    "phase": 315,
-    "illumination": 0.15,
+    "phase": 316.7,
+    "illumination": 0.137,
     "phase_key": "waning_crescent",
-    "age_days": 25.8,
+    "age_days": 25.98,
     "azimuth": 120,
     "elevation": 46,
-    "limb": 90,
-    "north": 14
+    "limb": 131.1,
+    "north": 41.2
   }
 }

@@ -307,8 +307,10 @@ export function moonUp(moon) {
 }
 
 /**
- * Lys fra høyre, deretter rotert. limb er mot klokka fra rett opp.
- * Rotasjonen med klokka er -(limb + 90), som i referansen. x mot høyre, y opp.
+ * Lys fra høyre, deretter rotert. limb er mot klokka fra rett opp:
+ * 0 opp, positiv mot venstre, negativ mot høyre. x mot høyre, y opp.
+ * Urotert lysrand peker til høyre, som er −90°. Skjermvinkelen med klokka
+ * er derfor −(limb + 90). Her roteres prøvepunktet den andre veien.
  * Punktet er i enhetssirkelen. Andelen som er sann, er illumination.
  */
 export function moonLitAt(moon, x, y) {
@@ -320,6 +322,18 @@ export function moonLitAt(moon, x, y) {
   const k = 1 - 2 * moon.illumination;
   const edge = Math.sqrt(Math.max(0, 1 - ly * ly));
   return lx > k * edge;
+}
+
+/**
+ * SVG-grader med klokka. Positiv rotate() er med klokka fordi y peker ned.
+ * shade legger urotert lys-fra-høyre på limb. surface legger teksturens
+ * nord, som peker opp før rotasjon, på north.
+ */
+export function moonTurns(moon) {
+  return {
+    shade: -moon.limb - 90,
+    surface: -moon.north,
+  };
 }
 
 /** Mørk del, tegnet med lys fra høyre. y peker ned, som i SVG. */
@@ -345,6 +359,49 @@ export function moonShadePath(radius, illumination, steps = 14) {
     d += `${i ? "L" : "M"}${pts[i][0].toFixed(2)} ${pts[i][1].toFixed(2)}`;
   }
   return `${d}Z`;
+}
+
+const MOON_MARIA = [
+  [-0.12, 0.18, 0.36, 0.24],
+  [0.22, -0.14, 0.22, 0.15],
+  [-0.26, -0.18, 0.16, 0.12],
+];
+const MOON_CRATERS = [
+  [0.32, 0.28, 0.12],
+  [-0.22, 0.16, 0.09],
+  [0.04, -0.34, 0.08],
+  [-0.3, -0.12, 0.07],
+];
+
+function moonFace(r, mariaClass) {
+  const sw = (r * 0.055).toFixed(2);
+  const maria = MOON_MARIA.map(([x, y, rx, ry]) =>
+    `<ellipse class="${mariaClass}" cx="${(x * r).toFixed(2)}" cy="${(-y * r).toFixed(2)}" rx="${(rx * r).toFixed(2)}" ry="${(ry * r).toFixed(2)}"></ellipse>`,
+  ).join("");
+  const craters = MOON_CRATERS.map(([x, y, rad]) =>
+    `<circle class="moon-crater" cx="${(x * r).toFixed(2)}" cy="${(-y * r).toFixed(2)}" r="${(rad * r).toFixed(2)}" stroke-width="${sw}"></circle>`,
+  ).join("");
+  return maria + craters;
+}
+
+/** Indre SVG for en levende måne. Rotasjonen kommer fra moonTurns. */
+export function moonDiscMarkup(radius, moon) {
+  const turn = moonTurns(moon);
+  const tex = turn.surface.toFixed(2);
+  const shade = turn.shade.toFixed(2);
+  const earth = moonEarthshine(moon.illumination);
+  const spread = 0.06 * Math.min(1, 4 * moon.illumination * (1 - moon.illumination));
+  const umbra = moon.illumination >= 0.985 ? "" : [-1, 0, 1].map((n) => {
+    const lit = Math.min(1, Math.max(0, moon.illumination + n * spread * 0.5));
+    return `<path class="moon-umbra" d="${moonShadePath(radius, lit, 12)}"></path>`;
+  }).join("");
+  const earthDisc = earth > 0.02
+    ? `<path class="moon-earth" opacity="${(0.75 * earth).toFixed(2)}" d="${moonShadePath(radius, moon.illumination, 12)}"></path>`
+    : "";
+  const earthFace = earth > 0.02
+    ? `<g class="moon-earth-face" opacity="${(0.45 * earth).toFixed(2)}" transform="rotate(${tex})">${moonFace(radius, "moon-earth-maria")}</g>`
+    : "";
+  return `<circle class="moon-base" r="${radius.toFixed(2)}"></circle><g transform="rotate(${tex})">${moonFace(radius, "moon-maria")}</g><g transform="rotate(${shade})">${umbra}${earthDisc}</g>${earthFace}`;
 }
 
 /** Lett dis bare over 90 % og bare når symbolet ikke allerede er tåke. */
