@@ -109,6 +109,14 @@ export function mapSymbolCode(symbolCode, isNight) {
   };
 }
 
+/**
+ * Måne om natten, sol om dag og skumring.
+ * Én funksjon, så perioden kan byttes ut, for eksempel fra solhøyde.
+ */
+export function skyDisc(period) {
+  return period === "night" ? "moon" : "sun";
+}
+
 /** Regn ved frost vises som sludd eller snø. Snø fra symbolet blir stående. */
 export function applyTemperature(scene, tempC) {
   const temp = Number(tempC);
@@ -277,6 +285,8 @@ export function windMotion(wind) {
     boost: zero(Math.min(1, down)),
     gust: zero(gust),
     lean: zero(lean),
+    speed,
+    from: Number.isFinite(wind.from) ? wind.from : null,
   };
 }
 
@@ -294,6 +304,7 @@ export function resolveWeather(payload, now = Date.now()) {
   const motion = windMotion(payload.wind ?? null);
   return {
     scene,
+    symbolCode: typeof payload.symbol_code === "string" ? payload.symbol_code : "",
     temp,
     tempText: formatTempC(temp),
     condition: sceneLabel(scene),
@@ -359,6 +370,55 @@ function readOptionalNumber(value) {
   if (value === null) return null;
   if (typeof value === "number" && Number.isFinite(value)) return value;
   return null;
+}
+
+/** Felt som feilsøkingslaget får vise. Ingenting fra `source`. */
+export function debugFacts(model) {
+  const scene = model?.scene;
+  const wind = model?.wind;
+  const precip = model?.precipitation;
+  const sun = model?.sun;
+  return {
+    symbol_code: typeof model?.symbolCode === "string" ? model.symbolCode : "",
+    is_night: Boolean(scene?.isNight),
+    sun_elevation: sun && Number.isFinite(sun.elevation) ? sun.elevation : null,
+    wind_speed: wind && Number.isFinite(wind.speed) ? wind.speed : null,
+    wind_from: wind && Number.isFinite(wind.from) ? wind.from : null,
+    precip_amount: precip && Number.isFinite(precip.amount) ? precip.amount : null,
+    precip_interval_hours: precip ? precip.interval_hours ?? null : null,
+    precip_kind: precip?.kind ?? null,
+  };
+}
+
+function debugMode(mode) {
+  if (mode === "webgl") return "shader";
+  if (mode === "svg") return "svg";
+  if (mode === "off") return "av";
+  return mode || "–";
+}
+
+function debugNum(value) {
+  return value == null ? "–" : String(value);
+}
+
+/** Tekst til feilsøkingslaget. Bare kjente felt, aldri `source`. */
+export function formatDebugOverlay(model, status = {}) {
+  const facts = debugFacts(model);
+  const fps = Number.isFinite(status.fps) ? status.fps.toFixed(1) : "–";
+  return [
+    `modus ${debugMode(status.mode)}`,
+    `grunn ${status.reason || "–"}`,
+    `fps ${fps}`,
+    `presisjon ${status.precision || "–"}`,
+    `symbol_code ${facts.symbol_code || "–"}`,
+    `is_night ${facts.is_night ? "true" : "false"}`,
+    `sun_elevation ${debugNum(facts.sun_elevation)}`,
+    `wind.speed ${debugNum(facts.wind_speed)}`,
+    `wind.from ${debugNum(facts.wind_from)}`,
+    `precipitation.amount ${debugNum(facts.precip_amount)}`,
+    `precipitation.interval_hours ${debugNum(facts.precip_interval_hours)}`,
+    `precipitation.kind ${facts.precip_kind || "–"}`,
+  ].join("\n");
 }
 
 /** Begge må være endelige tall. Ellers brukes den faste solplasseringen. */

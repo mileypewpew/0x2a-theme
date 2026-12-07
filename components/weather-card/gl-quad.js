@@ -68,10 +68,11 @@ export function createQuadRenderer(fragmentSource, onLost) {
   });
   if (!gl) return null;
 
-  canvas.addEventListener("webglcontextlost", (event) => {
+  const onContextLost = (event) => {
     event.preventDefault();
     onLost?.();
-  });
+  };
+  canvas.addEventListener("webglcontextlost", onContextLost);
 
   let precision = "highp";
   let line = precisionLine(gl, "highp");
@@ -141,6 +142,7 @@ export function createQuadRenderer(fragmentSource, onLost) {
       gl.drawArrays(gl.TRIANGLES, 0, 6);
     },
     dispose() {
+      canvas.removeEventListener("webglcontextlost", onContextLost);
       gl.deleteBuffer(buffer);
       gl.deleteProgram(program);
       gl.getExtension("WEBGL_lose_context")?.loseContext();

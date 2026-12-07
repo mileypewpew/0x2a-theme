@@ -6,13 +6,15 @@
  * skjermen og skjult fane tegnes ikke. disconnectedCallback rydder opp.
  */
 
-import { createFpsGate, observeFrame } from "./fps-gate.js";
+import { createFpsGate, observeFrame, pauseFpsSampling, resumeFpsSampling } from "./fps-gate.js";
 import { createQuadRenderer } from "./gl-quad.js";
 import {
   domSurface,
+  formatDebugOverlay,
   parseWeatherPayload,
   payloadFromFields,
   resolveWeather,
+  skyDisc,
 } from "./weather-data.js";
 
 const FRAGMENT = `
@@ -63,38 +65,57 @@ const FRAGMENT = `
     return v;
   }
 
-  float rain(vec2 uv, float time, float amount, float windX, float windBoost, float gust) {
-    float wobble = gust * (0.5 + 0.5 * sin(time * 0.7));
-    float speed = time * (1.1 + amount) * (1.0 + windBoost * 0.65 + wobble * 0.2);
-    float cols = mix(18.0, 34.0, amount);
+  float rainStreak(vec2 uv, float time, float amount, float windX, float windBoost, float gust, float scale, float yScale, float speed, float depth) {
+    float wobble = gust * (0.5 + 0.5 * sin(time * 0.7 + depth));
+    float fall = time * speed * (1.05 + amount * 0.8) * (1.0 + windBoost * 0.65 + wobble * 0.2);
     // gl_FragCoord.y er 0 i bunnen. Pluss tid flytter stripene mot lavere y, nedover i kortet.
     // windX 0 gir den gamle svake hellingen. Positiv windX lener mot høyre.
-    vec2 g = vec2(uv.x * cols + uv.y * (5.0 + windX * 14.0), uv.y * 7.0 + speed);
+    float shear = (5.0 + windX * 14.0) * (scale / 26.0);
+    vec2 g = vec2(uv.x * scale + uv.y * shear, uv.y * yScale + fall);
+    g += vec2(depth * 3.1, depth * 1.7);
     vec2 id = floor(g);
     vec2 f = fract(g);
-    float h = hash(id);
-    float show = step(mix(0.58, 0.08, amount), h);
-    float streak = smoothstep(0.16, 0.02, abs(f.x - 0.3 - h * 0.28));
-    streak *= smoothstep(0.0, 0.08, f.y) * smoothstep(0.62, 0.18, f.y);
-    return streak * show;
+    vec2 seed = id + vec2(depth * 1.3, depth * 2.1);
+    float h1 = hash(seed);
+    float h2 = hash(seed + vec2(2.3, 7.1));
+    float h3 = hash(seed + vec2(8.7, 1.9));
+    float show = step(mix(0.74, 0.42, amount), h1);
+    float len = mix(0.08, 0.38, h2);
+    float room = max(0.04, 1.0 - len);
+    vec2 p = f - vec2(0.5, 0.5) - vec2((h2 - 0.5) * 0.9, (h3 - 0.5) * room * 0.85);
+    float wid = mix(0.01, 0.045, h3);
+    vec2 q = vec2(p.x / wid, p.y / len);
+    float streak = smoothstep(1.0, 0.22, length(q));
+    float alpha = mix(0.28, 1.0, h3) * mix(0.45, 1.0, depth * 0.22);
+    return streak * show * alpha;
+  }
+
+  float rain(vec2 uv, float time, float amount, float windX, float windBoost, float gust) {
+    float far = rainStreak(uv, time, amount, windX, windBoost, gust, 13.0, 4.2, 0.72, 1.0);
+    float mid = rainStreak(uv, time, amount, windX, windBoost, gust, 23.0, 7.4, 1.25, 2.0);
+    float near = rainStreak(uv, time, amount, windX, windBoost, gust, 37.0, 11.5, 1.9, 3.0);
+    return clamp(max(near, max(mid * 0.85, far * 0.55)), 0.0, 1.0);
   }
 
   float snow(vec2 uv, float time, float amount, float windX, float windBoost) {
     float acc = 0.0;
     for (int layer = 0; layer < 3; layer++) {
       float depth = float(layer);
-      float scale = 9.0 + depth * 7.0;
-      vec2 g = uv * vec2(scale, scale * 0.85);
-      g.x += sin(uv.y * 8.0 + time * (0.25 + depth * 0.1) + depth) * 0.18;
-      g.x += windX * (0.35 + depth * 0.08);
+      float scale = 8.0 + depth * 6.5;
+      vec2 g = uv * vec2(scale, scale * 0.72);
+      g.x += sin(uv.y * 6.0 + time * (0.22 + depth * 0.08) + depth) * 0.22;
+      g.x += windX * (0.35 + depth * 0.12);
       // Samme akse som regnet: pluss tid er nedover i kortet.
-      g.y += time * (0.08 + depth * 0.035) * (1.0 + amount) * (1.0 + windBoost * 0.45);
+      g.y += time * (0.07 + depth * 0.045) * (1.0 + amount) * (1.0 + windBoost * 0.45);
       vec2 id = floor(g);
       vec2 f = fract(g) - 0.5;
-      float h = hash(id + depth * 3.1);
-      float show = step(0.78 - amount * 0.42, h);
-      float flake = smoothstep(0.22, 0.04, length(f));
-      acc = max(acc, flake * show);
+      float h = hash(id + vec2(depth * 1.7, 2.3));
+      float h2 = hash(id + vec2(6.1, 3.7 + depth));
+      f += vec2((h2 - 0.5) * 0.62, (h - 0.5) * 0.62);
+      float show = step(mix(0.84, 0.42, amount), h);
+      float rad = mix(0.07, 0.22, h2);
+      float flake = smoothstep(rad, rad * 0.28, length(f));
+      acc = max(acc, flake * show * mix(0.4, 1.0, h2));
     }
     return acc;
   }
@@ -288,8 +309,8 @@ const SCENE_SVG = `<svg class="wim-svg" viewBox="0 0 320 200" preserveAspectRati
     <circle class="sun-disc" r="16"></circle>
   </g>
   <g class="moon night-only">
-    <circle class="moon-glow" cx="250" cy="52" r="20"></circle>
-    <path class="moon-disc" d="M258 34 A18 18 0 1 1 258 70 A13 13 0 1 0 258 34 Z"></path>
+    <circle class="moon-glow" cx="250" cy="52" r="22"></circle>
+    <path class="moon-disc" fill-rule="evenodd" d="M232 52 a18 18 0 1 0 36 0 a18 18 0 1 0 -36 0 M245.5 48.2 a14 14 0 1 0 28 0 a14 14 0 1 0 -28 0"></path>
   </g>
   <g class="thunder">
     <path class="bolt" d="M168 28 L148 86 L162 84 L142 132 L190 78 L172 80 L196 28 Z"></path>
@@ -392,6 +413,8 @@ globalThis.__wimWeatherDebug = debug;
 
 const records = new Map();
 const fpsGate = createFpsGate();
+let debugCards = 0;
+let pageDebug = null;
 const motionMedia = window.matchMedia("(prefers-reduced-motion: reduce)");
 
 let renderer = null;
@@ -439,7 +462,7 @@ function markStatic(rec) {
 function lockSvg(reason) {
   if (fpsGate.locked && debug.downgraded) return;
   fpsGate.locked = true;
-  debug.downgraded = reason || "fps";
+  debug.downgraded = reason || "low-fps";
   webglOk = false;
   for (const rec of records.values()) {
     if (rec.mode === "off") continue;
@@ -612,6 +635,7 @@ function paint(rec, now) {
 
 function loop(now) {
   raf = 0;
+  const hidden = document.hidden;
   const dt = lastNow ? now - lastNow : 0;
   lastNow = now;
   const t0 = performance.now();
@@ -629,9 +653,12 @@ function loop(now) {
       }
     }
   }
-  if (drewVisible && observeFrame(fpsGate, now, dt)) {
+  const pagePaused = hidden || visible === 0;
+  if (pagePaused) pauseFpsSampling(fpsGate);
+  else if (fpsGate.paused) resumeFpsSampling(fpsGate);
+  else if (drewVisible && observeFrame(fpsGate, now, dt)) {
     debug.fps = fpsGate.fps;
-    lockSvg("fps");
+    lockSvg("low-fps");
   } else if (fpsGate.fps != null) {
     debug.fps = fpsGate.fps;
   }
@@ -642,12 +669,17 @@ function loop(now) {
   }
   pollGpu();
   syncCounts();
-  if (visible > 0 && !document.hidden) raf = requestAnimationFrame(loop);
+  if (debugCards > 0) paintDebug();
+  if (visible > 0 && !hidden) raf = requestAnimationFrame(loop);
+  else lastNow = 0;
 }
 
 function onVisibility() {
-  if (document.hidden) stopLoop();
-  else kick();
+  if (document.hidden) {
+    stopLoop();
+    pauseFpsSampling(fpsGate);
+    lastNow = 0;
+  } else kick();
 }
 
 function bindVisibility() {
@@ -684,7 +716,7 @@ function disposeRenderer() {
 function ensureRenderer() {
   if (renderer) return true;
   try {
-    renderer = createQuadRenderer(FRAGMENT, () => lockSvg("context"));
+    renderer = createQuadRenderer(FRAGMENT, () => lockSvg("context-lost"));
   } catch {
     renderer = null;
   }
@@ -792,6 +824,63 @@ function ensureNodes(link) {
   return host;
 }
 
+function pageDebugOn() {
+  if (pageDebug != null) return pageDebug;
+  pageDebug = false;
+  try {
+    pageDebug = new URLSearchParams(location.search).get("debug") === "1";
+  } catch {
+    pageDebug = false;
+  }
+  return pageDebug;
+}
+
+function syncDebug(rec) {
+  const on = pageDebugOn() || rec.el.hasAttribute("data-debug");
+  if (on === rec.debug) return;
+  if (on) debugCards += 1;
+  else debugCards -= 1;
+  rec.debug = on;
+  if (!on) rec.link?.querySelector(":scope > .wim-debug")?.remove();
+}
+
+function fallbackReason() {
+  if (debug.downgraded === "context-lost" || debug.downgraded === "low-fps") return debug.downgraded;
+  if (!motionAllowed()) return "reduced-motion";
+  if (webglOk === false) return "no-webgl";
+  return "";
+}
+
+function measuredFps() {
+  const frames = debug.frameTimes;
+  if (frames.length >= 4) {
+    const slice = frames.slice(-30);
+    const avg = slice.reduce((sum, value) => sum + value, 0) / slice.length;
+    return 1000 / avg;
+  }
+  return fpsGate.fps;
+}
+
+function paintDebug() {
+  for (const rec of records.values()) {
+    if (!rec.debug || !rec.link) continue;
+    let node = rec.link.querySelector(":scope > .wim-debug");
+    if (!node) {
+      node = document.createElement("p");
+      node.className = "wim-debug";
+      node.setAttribute("aria-hidden", "true");
+      rec.link.append(node);
+    }
+    const shader = rec.mode === "webgl";
+    node.textContent = formatDebugOverlay(rec.model, {
+      mode: rec.mode,
+      reason: shader ? "" : fallbackReason(),
+      fps: measuredFps(),
+      precision: debug.precision,
+    });
+  }
+}
+
 function fromWimFm(src) {
   try {
     return new URL(src, document.baseURI).hostname === "wim.fm";
@@ -804,6 +893,7 @@ function applyDom(rec) {
   const { link, model, sourceUrl } = rec;
   const surface = domSurface(model);
   link.classList.add("wim-card");
+  link.dataset.sky = skyDisc(surface.data.period);
   link.dataset.period = surface.data.period;
   link.dataset.cloudiness = surface.data.cloudiness;
   link.dataset.precip = surface.data.precip;
@@ -832,6 +922,7 @@ function applyDom(rec) {
   if (surface.texts[2]) parts.push(surface.texts[2]);
   if (url) parts.push(url);
   link.setAttribute("aria-label", parts.join(". "));
+  if (rec.debug) paintDebug();
 }
 
 function ensureScene(link) {
@@ -947,10 +1038,11 @@ class WimWeatherCard extends HTMLElement {
     const link = ensureLink(this);
     let rec = records.get(this);
     if (!rec) {
-      rec = { el: this, link, mode: "off", visible: false, dirty: false, model: null, sourceUrl: "" };
+      rec = { el: this, link, mode: "off", visible: false, dirty: false, model: null, sourceUrl: "", debug: false };
       records.set(this, rec);
     }
     rec.link = link;
+    syncDebug(rec);
     this._boot();
   }
 
@@ -962,6 +1054,7 @@ class WimWeatherCard extends HTMLElement {
     rec.canvas?.remove();
     io?.unobserve(this);
     rec.ro?.disconnect();
+    if (rec.debug) debugCards -= 1;
     records.delete(this);
     if (![...records.values()].some((item) => item.mode === "webgl" || item.mode === "pending")) {
       disposeRenderer();
@@ -992,6 +1085,7 @@ class WimWeatherCard extends HTMLElement {
     const token = (this._token = (this._token || 0) + 1);
     const rec = records.get(this);
     if (!rec) return;
+    syncDebug(rec);
     const attr = fieldsFromElement(this);
     const src = this.getAttribute("src");
     if (attr?.payload) {

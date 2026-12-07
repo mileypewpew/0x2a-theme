@@ -23,7 +23,7 @@ Bytt mellom lyst og mørkt sidetema i nettleseren. Selve været har eget lys, s�
 
 `<wim-weather-card>` er ett custom element. Hele kortet er én lenke, med tilgjengelig navn og synlig fokusring (3 px aksent, offset 3 px, fra temaet).
 
-Uten JavaScript er innholdet vanlig HTML: tittel, temperatur, beskrivelse, grått domene rett under beskrivelsen, og tidspunkt. Himmel kommer fra CSS. Uten WebGL1, ved `prefers-reduced-motion: reduce`, ved `saveData`, eller når økten er låst til reserven, tegnes en SVG. Lav FPS etter 2,5 s oppvarming, et snitt under 30 i 4 s, låser statisk SVG for resten av økten. Tapt WebGL-kontekst gjør det samme. Det er ingen vei tilbake til shaderen i samme økt.
+Uten JavaScript er innholdet vanlig HTML: tittel, temperatur, beskrivelse, grått domene rett under beskrivelsen, og tidspunkt. Himmel kommer fra CSS. Uten WebGL1, ved `prefers-reduced-motion: reduce`, ved `saveData`, eller når økten er låst til reserven, tegnes en SVG. Lav FPS etter 2,5 s oppvarming låser statisk SVG for resten av økten når både snitt og median i et 4 s-vindu ligger under 30. Skjult fane, kort utenfor skjermen og pause mates ikke inn. Vinduet nullstilles etter pause og etter ett hopp på 250 ms eller mer. Ekte tapt WebGL-kontekst gjør det samme. Å kaste rendereren når siste kort kobles fra gjør det ikke. Det er ingen vei tilbake til shaderen i samme økt etter en ekte lås.
 
 Med WebGL1 og bevegelse tillatt tegnes ett fullskjerms-kvad. Det er ingen CDN, ingen Three.js og ingen bygging av siden. Fragmentet er GLSL ES 1.00. `highp` brukes når kortet har det, ellers `mediump`. Scenen er bare bakgrunn (`aria-hidden`), bak en scrim, bak teksten.
 
@@ -48,6 +48,7 @@ components/weather-card/
   fps-gate.test.mjs
   demo.css
   fixtures/now.json
+  fixtures/rain-night.json
   fixtures/unavailable.json
   gl-quad.js              rå WebGL1-kvad, uten Three.js
 ```
@@ -83,6 +84,8 @@ Ved feil svarer endepunktet 503 med `{"error":"unavailable"}`. Kortet viser da d
 
 `src` hentes med `GET` og `credentials: "omit"`, uten egne headere. Teksten «Data fra MET Norway / Yr» vises bare når vertsnavnet i `src` er `wim.fm`. Eldre enn 90 minutter merkes som sist oppdatert. `updated="now"` på et attributt holdes ferskt. Klokken er nettleserens lokale sone.
 
+`?debug=1` på sideadressen, eller attributtet `data-debug` på elementet, tegner et lite lag oppå kortet. Av som standard, og da lages ikke laget. Det viser modus (`shader` eller `svg`), grunn (`no-webgl`, `reduced-motion`, `context-lost`, `low-fps`), målt fps, presisjon, `symbol_code`, `is_night`, `sun_elevation`, `wind.speed`, `wind.from`, `precipitation.amount`, `precipitation.interval_hours` og `precipitation.kind`. Ingenting fra `source` skrives dit.
+
 Et kort kan stå ferdig i HTML, slik at det kan leses før skriptet kjører:
 
 ```html
@@ -111,15 +114,15 @@ Gzip under er `gzip -9` (`gzip.compress` nivå 9). Målesiden bruker `Compressio
 
 | Fil | Rå | gzip -9 |
 | --- | ---: | ---: |
-| `wim-weather-card.js` | 33 236 byte | 9 553 byte (9,6 kB) |
-| `gl-quad.js` | 4 564 byte | 1 666 byte (1,7 kB) |
-| `weather-data.js` | 14 116 byte | 4 399 byte (4,4 kB) |
-| `fps-gate.js` | 1 135 byte | 555 byte |
-| `wim-weather-card.css` | 8 289 byte | 2 373 byte (2,4 kB) |
-| Kortkode til sammen (js + css, sum av gzip) | 61 340 byte | 18 546 byte (18,5 kB) |
-| Samme filer gzip-et som én blob | | 17 728 byte (17,7 kB) |
+| `wim-weather-card.js` | 36 586 byte | 10 475 byte (10,5 kB) |
+| `gl-quad.js` | 4 672 byte | 1 685 byte (1,7 kB) |
+| `weather-data.js` | 16 360 byte | 5 025 byte (5,0 kB) |
+| `fps-gate.js` | 2 029 byte | 837 byte |
+| `wim-weather-card.css` | 8 851 byte | 2 517 byte (2,5 kB) |
+| Kortkode til sammen (js + css, sum av gzip) | 68 498 byte | 20 539 byte (20,5 kB) |
+| Samme filer gzip-et som én blob | | 19 693 byte (19,7 kB) |
 
-Før rå WebGL var Three.js 189 462 byte gzip -9. Etter rå WebGL, før kontrakt 1.1, var kortkoden 16,5 kB summert. Med vind og nedbør er den 18,5 kB. Three.js er fortsatt borte.
+Før rå WebGL var Three.js 189 462 byte gzip -9. Etter rå WebGL, før kontrakt 1.1, var kortkoden 16,5 kB summert. Med vind og nedbør er den 20,5 kB. Three.js er fortsatt borte.
 
 Kjørt headless i denne virtuelle maskinen, Chrome med SwiftShader. **Dette er ikke en vanlig laptop.** Render-strengen skrives ikke ut. Åpne `bench.html` på egen maskin for tall som gjelder den. Tabellen under er den eldre Three.js-kjøringen. `?freeze=2` holder shader-tiden stille, til sammenligning.
 
@@ -149,20 +152,33 @@ Kortet ligger i `components/weather-card/`, adskilt fra `dist/0x2a.css`. En side
 
 En side som bruker kortet, kopierer en versjonsmerket mappe. Ingenting hentes fra CDN eller GitHub i runtime:
 
+Runtime-filene ligger flatt i `components/weather-card/`. Ingen undermapper. Tillatte endelser i det settet er `.js` og `.css`, pluss `SHA256SUMS`. Det er hele settet:
+
 ```
-vendor/0x2a-theme@VERSION/
+fps-gate.js
+gl-quad.js
+weather-data.js
+wim-weather-card.css
+wim-weather-card.js
+SHA256SUMS
+```
+
+En server som bare godtar `vendor/0x2a-theme@<hex 7-40>/components/weather-card/` med filer som slutter på `.js`, `.css`, `.glsl`, `.json`, `.woff2`, `.txt` eller `.md`, pluss `SHA256SUMS`, kan kopiere akkurat denne lista. Demo, tester og `fixtures/` hører ikke med.
+
+```
+vendor/0x2a-theme@<hex>/
   0x2a.css
   0x2a.css.sha256
   components/weather-card/
-    wim-weather-card.js
-    wim-weather-card.css
-    weather-data.js
-    gl-quad.js
     fps-gate.js
+    gl-quad.js
+    weather-data.js
+    wim-weather-card.css
+    wim-weather-card.js
     SHA256SUMS
 ```
 
-`VERSION` følger semver i 0x2a-theme. En oppgradering er en ny mappe og en ny endring på siden, og den gamle mappen slettes i samme endring. `?v=` bumpes når filene endres.
+`VERSION` i eldre notater følger semver i 0x2a-theme. En oppgradering er en ny mappe og en ny endring på siden, og den gamle mappen slettes i samme endring. `?v=` bumpes når filene endres.
 
 `SHA256SUMS` dekker alle filene i mappen unntatt seg selv. CI i dette repoet lager fila på nytt og avviser avvik. Siden sjekker den etter kopiering:
 
@@ -180,7 +196,7 @@ node scripts/weather-card-sums.mjs --check
 - Temperatur fryser regn til sludd eller snø. Den gjør ikke et snøsymbol om til regn.
 - MET-attribusjon vises bare for vertsnavnet `wim.fm`.
 - Klokken er nettleserens sone, ikke en fast sone.
-- SVG-månen er enklere enn sigden i WebGL. SVG-nedbør heller med vinden, men SVG-skyene driver ikke.
+- SVG-månen er en sigd med samme bitt som i shaderen. `skyDisc` velger måne om natten og sol ellers. SVG-nedbør heller med vinden, men SVG-skyene driver ikke.
 - `pressure` brukes ikke. Fukt gir bare et svakt dis-slør over 90 %, og ikke når symbolet allerede er tåke.
 - `CompressionStream` på målesiden er ikke gzip -9.
 - Chrome kan føre samme `import()` både som `script` og `fetch` i ressurstidslinjen. Det er fortsatt ett kall.
