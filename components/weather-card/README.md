@@ -134,13 +134,13 @@ Gzip under er `gzip -9` (`gzip.compress` nivå 9). Målesiden bruker `Compressio
 | `wim-weather-card.js` | 45 789 byte | 12 919 byte (12,9 kB) |
 | `gl-quad.js` | 5 285 byte | 1 812 byte (1,8 kB) |
 | `weather-data.js` | 23 839 byte | 7 395 byte (7,4 kB) |
-| `weather-place.js` | 14 655 byte | 4 582 byte (4,6 kB) |
+| `weather-place.js` | 16 254 byte | 5 357 byte (5,4 kB) |
 | `fps-gate.js` | 3 042 byte | 1 229 byte (1,2 kB) |
 | `wim-weather-card.css` | 13 638 byte | 3 487 byte (3,5 kB) |
-| Kortkode til sammen (js + css, sum av gzip) | 106 248 byte | 31 424 byte (31,4 kB) |
-| Samme filer gzip-et som én blob | | 30 120 byte (30,1 kB) |
+| Kortkode til sammen (js + css, sum av gzip) | 107 847 byte | 32 199 byte (32,2 kB) |
+| Samme filer gzip-et som én blob | | 30 924 byte (30,9 kB) |
 
-Før rå WebGL var Three.js 189 462 byte gzip -9. Etter rå WebGL, før kontrakt 1.1, var kortkoden 16,5 kB summert. Med vind og nedbør er den 20,5 kB. Med månefase er den 24,3 kB. Med stedvelger er den 29,8 kB. Med snøflak og frostrand er den 31,4 kB. Three.js er fortsatt borte. Overflaten er støy og noen ellipser, ikke et bilde.
+Før rå WebGL var Three.js 189 462 byte gzip -9. Etter rå WebGL, før kontrakt 1.1, var kortkoden 16,5 kB summert. Med vind og nedbør er den 20,5 kB. Med månefase er den 24,3 kB. Med stedvelger er den 29,8 kB. Med snøflak og frostrand er den 31,4 kB. Med tydeligere tannhjul er den 32,2 kB. Three.js er fortsatt borte. Overflaten er støy og noen ellipser, ikke et bilde.
 
 Kjørt headless i denne virtuelle maskinen, Chrome med SwiftShader. **Dette er ikke en vanlig laptop.** Render-strengen skrives ikke ut. Åpne `bench.html` på egen maskin for tall som gjelder den. Tabellen under er den eldre Three.js-kjøringen. `?freeze=2` holder shader-tiden stille, til sammenligning.
 

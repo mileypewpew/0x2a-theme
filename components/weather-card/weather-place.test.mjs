@@ -134,6 +134,14 @@ test("feilsøkingslaget og DOM-teksten får ikke rå koordinater", () => {
   assert.equal(placeSrc.includes('addEventListener("input"'), false);
   assert.equal(placeSrc.includes("addEventListener('input'"), false);
   assert.match(placeSrc, /aria-label", "Velg sted"/);
+  assert.match(placeSrc, /className = "wim-gear"/);
+  assert.match(placeSrc, /viewBox="0 0 24 24"/);
+  assert.match(placeSrc, /fill="currentColor"/);
+  assert.match(placeSrc, /fill-rule="evenodd"/);
+  assert.match(placeSrc, /opacity="0\.62"/);
+  assert.match(placeSrc, /<circle cx="12" cy="12" r="3\.2" fill="currentColor"/);
+  assert.equal(placeSrc.includes("M12 8.2a3.8"), false);
+  assert.equal(placeSrc.includes("M12 22.4"), false);
   assert.match(placeSrc, /Tilbakestill/);
   assert.match(placeSrc, /Bruk min posisjon/);
 });
