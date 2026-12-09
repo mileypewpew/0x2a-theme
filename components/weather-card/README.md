@@ -31,7 +31,7 @@ Med WebGL1 og bevegelse tillatt tegnes ett fullskjerms-kvad. Det er ingen CDN, i
 
 Scenen styres av `symbol_code`, `is_night` og temperatur. Minst klart, lettskyet/skyet, regn, snø og natt (måne og stjerner). Varmere temperatur trekker himmelen mot gult, kaldere mot blått. Regn ved 0 °C og kaldere blir sludd, og ved −2 °C og kaldere snø. Et symbol som allerede er snø smeltes ikke.
 
-Snøflak tegnes når symbolet er en snø- eller sluddvariant, eller når det allerede er nedbør, mengden er over 0 og temperaturen er under 0 °C. Et tørt symbol får ikke flak, selv om `precipitation.amount` er satt. Flakene er små og myke, med langsom drift, ikke ikoner. Budsjettet er 48 flak på et bredt kort. Under 480 px CSS-bredde, eller når DPR er minst 2 og bredden er under 720 px, er budsjettet 16. DPR klemmes til 1 under 480 px og til 2 ellers. Frost tegnes når temperaturen er 0 °C eller lavere: en krystallrand i shaderen, og den samme 12 px kanten i CSS når shaderen ikke kjører. Randen ligger bak teksten. Glassdråper er ikke med.
+Snøflak tegnes når symbolet er en snø- eller sluddvariant, også `snowshowers`, `lightsnow`, `heavysnow` og `sleet` med suffiks `_day`, `_night` eller `_polartwilight`, eller når det allerede er nedbør, mengden er over 0 og temperaturen er under 0 °C. Et tørt symbol får ikke flak, selv om `precipitation.amount` er satt. Flakene er små og myke, med langsom drift, ikke ikoner. Budsjettet er 48 flak på et bredt kort. Under 480 px CSS-bredde, eller når DPR er minst 2 og bredden er under 720 px, er budsjettet 16. Nesten hele budsjettet tegnes, fordelt over kortet, også etter stedsbytte. DPR klemmes til 1 under 480 px og til 2 ellers. Frost tegnes når temperaturen er 0 °C eller lavere: en myk rimkant i shaderen, uten kornete støy, og den samme 12 px kanten i CSS når shaderen ikke kjører. Randen ligger bak teksten. Glassdråper er ikke med.
 
 Målene følger v0.1-kortet: 20 px padding, 20 px radius, `--card-min-h: 8.75rem` fra 640 px, ingen min-høyde under det.
 
@@ -62,7 +62,9 @@ components/weather-card/
   fixtures/rain-night.json
   fixtures/snow-frost.json
   fixtures/snow-frost-night.json
+  fixtures/snow-showers-night.json
   fixtures/snow-warm.json
+  fixtures/geo-snow.json
   fixtures/geocode-1.0.json
   fixtures/unavailable.json
   gl-quad.js              rå WebGL1-kvad, uten Three.js
@@ -85,7 +87,7 @@ Prototypen bruker lokale fixtures. Attributten `src` kan peke på en URL med sam
 
 - `temp` er °C med ett desimal.
 - `symbol_code` er en MET-kode. Den kan ha suffiks `_day`, `_night` eller `_polartwilight`.
-- `updated` er ISO-tid i UTC.
+- `updated` er ISO-tid i UTC. På et MET-svar er det `properties.meta.updated_at`, modellkjøringen, og den kan være lik for ulike steder.
 - `is_night` er sannheten for dag og natt, også for teksten. Suffikset brukes til skumring, og som reserve når `is_night` mangler.
 - `sun_azimuth` og `sun_elevation` er valgfrie tall i grader. Begge må være endelige tall, ellers står sola fast oppe til høyre som før. Feil type blir `null`. Klienten regner ikke ut sola. Solskive bare når høyden er over 0. Nær 0° blir himmelen skumringsfarget. Mørketid er natt med høyde under 0: ingen skive og kald lav himmel. Midnattssol er dag med lav høyde over 0: skiven står lavt og lyset er varmt.
 - Kontrakt 1.1, lest fra wim.fm `docs/weather-contract.md` og `apps/web/lib/weather/types.ts`. De flate feltene er som før. `contract`, `source`, `wind`, `precipitation`, `humidity` og `pressure` er additive. Et manglende objekt, `null` eller feil type behandles som fraværende, ikke som feil. Ukjente felt ignoreres.
@@ -99,7 +101,7 @@ Prototypen bruker lokale fixtures. Attributten `src` kan peke på en URL med sam
 
 Ved feil svarer endepunktet 503 med `{"error":"unavailable"}`. Kortet viser da den vanlige kortflaten uten scene: «Værdata er ikke tilgjengelig.»
 
-`src` hentes med `GET` og `credentials: "omit"`, uten egne headere. Teksten «Data fra MET Norway / Yr» vises bare når vertsnavnet i `src` er `wim.fm`. Eldre enn 90 minutter merkes som sist oppdatert. `updated="now"` på et attributt holdes ferskt. Klokken er nettleserens lokale sone.
+`src` hentes med `GET` og `credentials: "omit"`, uten egne headere og uten egen vær-cache. Nettleseren kan følge `Cache-Control` på hver URL. Stedvalget endrer `lat` og `lon`, så to steder ikke deler adresse. Svaret lagres ikke i `localStorage` eller `sessionStorage`. Teksten «Data fra MET Norway / Yr» vises bare når vertsnavnet i `src` er `wim.fm`. Etter et værkall viser bunnen «Hentet HH:MM», klokken da kortet tok svaret i bruk, i nettleserens lokale sone. `updated` brukes ikke som den klokken. Er `updated` eldre enn 90 minutter, legges «varsel HH:MM» til, og kortet merkes utdatert. Uten `src` er teksten som før: «Oppdatert» eller «Sist oppdatert» fra attributtet. `updated="now"` på et attributt holdes ferskt.
 
 `?debug=1` på sideadressen, eller attributtet `data-debug` på elementet, tegner et lite lag oppå kortet. Av som standard, og da lages ikke laget. Det viser modus (`shader` eller `svg`), grunn (`no-webgl`, `reduced-motion`, `context-lost`, `low-fps`), målt fps, presisjon, `symbol_code`, `is_night`, `sun_elevation`, `wind.speed`, `wind.from`, `precipitation.amount`, `precipitation.interval_hours` og `precipitation.kind`. Ingenting fra `source` skrives dit.
 
@@ -131,16 +133,16 @@ Gzip under er `gzip -9` (`gzip.compress` nivå 9). Målesiden bruker `Compressio
 
 | Fil | Rå | gzip -9 |
 | --- | ---: | ---: |
-| `wim-weather-card.js` | 45 789 byte | 12 919 byte (12,9 kB) |
-| `gl-quad.js` | 5 285 byte | 1 812 byte (1,8 kB) |
-| `weather-data.js` | 23 839 byte | 7 395 byte (7,4 kB) |
+| `wim-weather-card.js` | 46 801 byte | 13 379 byte (13,4 kB) |
+| `gl-quad.js` | 5 336 byte | 1 823 byte (1,8 kB) |
+| `weather-data.js` | 24 802 byte | 7 697 byte (7,7 kB) |
 | `weather-place.js` | 16 254 byte | 5 357 byte (5,4 kB) |
 | `fps-gate.js` | 3 042 byte | 1 229 byte (1,2 kB) |
-| `wim-weather-card.css` | 13 638 byte | 3 487 byte (3,5 kB) |
-| Kortkode til sammen (js + css, sum av gzip) | 107 847 byte | 32 199 byte (32,2 kB) |
-| Samme filer gzip-et som én blob | | 30 924 byte (30,9 kB) |
+| `wim-weather-card.css` | 13 627 byte | 3 484 byte (3,5 kB) |
+| Kortkode til sammen (js + css, sum av gzip) | 109 862 byte | 32 969 byte (33,0 kB) |
+| Samme filer gzip-et som én blob | | 31 691 byte (31,7 kB) |
 
-Før rå WebGL var Three.js 189 462 byte gzip -9. Etter rå WebGL, før kontrakt 1.1, var kortkoden 16,5 kB summert. Med vind og nedbør er den 20,5 kB. Med månefase er den 24,3 kB. Med stedvelger er den 29,8 kB. Med snøflak og frostrand er den 31,4 kB. Med tydeligere tannhjul er den 32,2 kB. Three.js er fortsatt borte. Overflaten er støy og noen ellipser, ikke et bilde.
+Før rå WebGL var Three.js 189 462 byte gzip -9. Etter rå WebGL, før kontrakt 1.1, var kortkoden 16,5 kB summert. Med vind og nedbør er den 20,5 kB. Med månefase er den 24,3 kB. Med stedvelger er den 29,8 kB. Med snøflak og frostrand er den 31,4 kB. Med tydeligere tannhjul er den 32,2 kB. Med synlige flak, myk rim og hentetid er den 33,0 kB. Three.js er fortsatt borte. Overflaten er støy og noen ellipser, ikke et bilde.
 
 Kjørt headless i denne virtuelle maskinen, Chrome med SwiftShader. **Dette er ikke en vanlig laptop.** Render-strengen skrives ikke ut. Åpne `bench.html` på egen maskin for tall som gjelder den. Tabellen under er den eldre Three.js-kjøringen. `?freeze=2` holder shader-tiden stille, til sammenligning.
 
@@ -212,7 +214,7 @@ node scripts/weather-card-sums.mjs --check
 - Tallene over er fra SwiftShader i en VM, ikke fra en laptop. GPU-tiden lot seg ikke lese her.
 - Scenen er ett shader-kvad (himmel, sol, måne, stjerner, skyer, nedbør, tåke, lyn), ikke en modellert 3D-verden.
 - Den delte bufferen får ny størrelse når kortene har ulik høyde. Størrelsen kvantiseres til 4 px.
-- `fixtures/now.json` har et fast tidsstempel og blir eldre enn 90 minutter. `updated="now"` på demo-kortene holdes ferskt.
+- `fixtures/now.json` har et fast tidsstempel. Etter henting vises «Hentet» pluss «varsel» når `updated` er eldre enn 90 minutter. `updated="now"` på et attributt holdes ferskt.
 - Temperatur fryser regn til sludd eller snø. Den gjør ikke et snøsymbol om til regn. Snøflak følger symbolet eller nedbør under null. Frost følger temperaturen, også når det er opphold.
 - Glassdråper på ruten er ikke med.
 - MET-attribusjon vises bare for vertsnavnet `wim.fm`.

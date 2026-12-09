@@ -1,0 +1,13 @@
+{
+  "contract": "1.2",
+  "temp": -2.2,
+  "symbol_code": "snow_night",
+  "updated": "2026-12-09T21:28:00Z",
+  "is_night": true,
+  "sun_azimuth": 12,
+  "sun_elevation": -18,
+  "wind": { "speed": 2, "gust": 4, "from": 40 },
+  "precipitation": { "amount": 1.1, "interval_hours": 1, "kind": "snow" },
+  "humidity": 80,
+  "pressure": 1010
+}
