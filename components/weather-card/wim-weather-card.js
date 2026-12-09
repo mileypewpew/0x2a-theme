@@ -59,6 +59,7 @@ const FRAGMENT = `
   uniform float uFrost;
   uniform float uFlakes;
   uniform float uRim;
+  uniform vec4 uRadius;
   uniform float uDpr;
 
   float hash(vec2 p) {
@@ -157,17 +158,29 @@ const FRAGMENT = `
     return acc;
   }
 
-  // Myk rimkant, 12 px. Lavfrekvent bue, ikke kornete støy.
-  float frostRim(vec2 uv, float strength, float rimPx) {
-    vec2 px = gl_FragCoord.xy;
-    vec2 edge = min(px, uRes - px);
-    float d = min(edge.x, edge.y);
+  // Positiv inne i avrundet rektangel, 0 på kanten, negativ utenfor.
+  // uRadius er CSS-radius ganger bufferens pikselforhold, y opp:
+  // x øvre høyre, y nedre høyre, z øvre venstre, w nedre venstre.
+  float sdRoundRect(vec2 px, vec2 res, vec4 radius) {
+    vec2 halfSize = max(res, vec2(1.0)) * 0.5;
+    vec2 p = px - halfSize;
+    float limit = min(halfSize.x, halfSize.y);
+    vec4 r = clamp(radius, vec4(0.0), vec4(limit));
+    r.xy = (p.x > 0.0) ? r.xy : r.zw;
+    r.x = (p.y > 0.0) ? r.x : r.y;
+    vec2 q = abs(p) - halfSize + r.x;
+    return -(min(max(q.x, q.y), 0.0) + length(max(q, 0.0)) - r.x);
+  }
+
+  // Myk rimkant langs kurven, 12 px. Lavfrekvent bue, ikke kornete støy.
+  float frostRim(vec2 uv, float strength, float rimPx, float edgeDist) {
+    float d = max(edgeDist, 0.0);
     float width = max(rimPx, 1.0);
     float t = clamp(d / width, 0.0, 1.0);
     float feather = t * t * (3.0 - 2.0 * t);
     float band = 1.0 - feather;
-    float along = px.x * 0.028 + px.y * 0.024 + uv.x * 0.6;
-    float lobe = 0.86 + 0.14 * sin(along) * sin(px.x * 0.02 + 1.7);
+    float along = gl_FragCoord.x * 0.028 + gl_FragCoord.y * 0.024 + uv.x * 0.6;
+    float lobe = 0.86 + 0.14 * sin(along) * sin(gl_FragCoord.x * 0.02 + 1.7);
     float corner = exp(-(d * d) / (width * width));
     float rim = band * lobe * (0.75 + 0.25 * corner);
     return clamp(rim, 0.0, 1.0) * strength;
@@ -188,6 +201,7 @@ const FRAGMENT = `
   }
 
   void main() {
+    float edgeDist = sdRoundRect(gl_FragCoord.xy, uRes, uRadius);
     vec2 uv = gl_FragCoord.xy / max(uRes, vec2(1.0));
     float aspect = uRes.x / max(uRes.y, 1.0);
     vec2 p = vec2(uv.x * aspect, uv.y);
@@ -359,7 +373,7 @@ const FRAGMENT = `
     }
 
     if (uFrost > 0.001) {
-      float fr = frostRim(uv, uFrost, max(uRim, 1.0));
+      float fr = frostRim(uv, uFrost, max(uRim, 1.0), edgeDist);
       vec3 ice = mix(vec3(0.80, 0.88, 0.97), vec3(0.92, 0.95, 1.0), nightW);
       col = mix(col, ice, clamp(fr * 0.5, 0.0, 0.38));
     }
@@ -395,7 +409,8 @@ const FRAGMENT = `
       col += vec3(0.98, 0.95, 0.72) * bolt * flash;
     }
 
-    gl_FragColor = vec4(clamp(col, 0.0, 1.0), 1.0);
+    float shape = smoothstep(-0.5, 0.5, edgeDist);
+    gl_FragColor = vec4(clamp(col, 0.0, 1.0), shape);
   }
 `;
 
@@ -759,6 +774,40 @@ function pollGpu() {
   gpuPending.push(...left);
 }
 
+function pxLength(value) {
+  const n = Number.parseFloat(value);
+  return Number.isFinite(n) && n > 0 ? n : 0;
+}
+
+/** Brukt CSS-radius. Rekkefølgen er øvre venstre, øvre høyre, nedre høyre, nedre venstre. */
+function cornerRadii(el) {
+  const style = getComputedStyle(el);
+  return {
+    tl: pxLength(style.borderTopLeftRadius),
+    tr: pxLength(style.borderTopRightRadius),
+    br: pxLength(style.borderBottomRightRadius),
+    bl: pxLength(style.borderBottomLeftRadius),
+  };
+}
+
+function applyCardClip(link) {
+  const radii = cornerRadii(link);
+  const value = `${radii.tl}px ${radii.tr}px ${radii.br}px ${radii.bl}px`;
+  link.style.setProperty("--wim-card-radius", value);
+  const scene = link.querySelector(":scope > .wim-scene");
+  if (scene) {
+    scene.style.overflow = "hidden";
+    scene.style.borderRadius = value;
+    scene.style.clipPath = `inset(0 round ${value})`;
+    const canvas = scene.querySelector("canvas");
+    if (canvas) {
+      canvas.style.borderRadius = value;
+      canvas.style.clipPath = `inset(0 round ${value})`;
+    }
+  }
+  return radii;
+}
+
 function paint(rec, now) {
   if (!renderer || rec.mode !== "webgl" || !rec.canvas || !rec.model) return false;
   const rect = rec.link.getBoundingClientRect();
@@ -777,6 +826,9 @@ function paint(rec, now) {
   }
   const view = rec.model.scene;
   const sun = rec.model.sun;
+  const radii = applyCardClip(rec.link);
+  // Bufferen er devicePixelRatio, kvantisert til 4 px. Radien følger den.
+  const scale = rect.width > 0 ? w / rect.width : dpr;
   debug.sun = Boolean(sun);
   let query = null;
   if (gpuExt && gpuGl) {
@@ -812,6 +864,7 @@ function paint(rec, now) {
     uFrost: frostAmount(rec.model.temp),
     uFlakes: budget.flakes,
     uRim: FROST_RIM_PX * dpr,
+    uRadius: [radii.tr * scale, radii.br * scale, radii.tl * scale, radii.bl * scale],
     uDpr: dpr,
   });
   if (query) {
@@ -823,7 +876,9 @@ function paint(rec, now) {
     rec.canvas.width = w;
     rec.canvas.height = h;
   }
+  rec.ctx.globalCompositeOperation = "copy";
   rec.ctx.drawImage(renderer.canvas, 0, 0, w, h);
+  rec.ctx.globalCompositeOperation = "source-over";
   if (rec.el.dataset.painted !== "1") {
     rec.el.dataset.painted = "1";
     debug.painted += 1;
@@ -1188,6 +1243,7 @@ function ensureScene(link) {
     link.prepend(scene);
   }
   if (!scene.querySelector(".wim-svg")) scene.insertAdjacentHTML("afterbegin", SCENE_SVG);
+  applyCardClip(link);
   return scene;
 }
 
@@ -1240,8 +1296,9 @@ async function enableWebgl(rec) {
     const canvas = document.createElement("canvas");
     canvas.setAttribute("aria-hidden", "true");
     scene.append(canvas);
+    applyCardClip(rec.link);
     rec.canvas = canvas;
-    rec.ctx = canvas.getContext("2d", { alpha: false });
+    rec.ctx = canvas.getContext("2d", { alpha: true });
     rec.mode = "webgl";
     rec.el.dataset.scene = "webgl";
     rec.link.classList.add("is-webgl");

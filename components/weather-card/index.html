@@ -6,7 +6,7 @@
     <title>Værkort — prototype</title>
     <meta name="description" content="Prototype av wim-weather-card med shader-bakgrunn.">
     <link rel="stylesheet" href="../../dist/0x2a.css">
-    <link rel="stylesheet" href="wim-weather-card.css?v=20261209b">
+    <link rel="stylesheet" href="wim-weather-card.css?v=20261209c">
     <link rel="stylesheet" href="demo.css">
   </head>
   <body>
@@ -17,6 +17,21 @@
       <p class="intro">Hvert kort er én lenke. Teksten ligger i HTML og kan leses uten JavaScript. Scenen er bare bakgrunn. Shaderen brukes når WebGL finnes og bevegelse er tillatt. Ellers vises SVG. <code>is_night</code> styrer teksten. Solhøyde og asimut brukes bare når begge er tall. Vind og nedbør fra kontrakt 1.1 endrer helling, fart og tetthet. Kontrakt 1.2 kan ha en måne. Uten den står nattsigden som før. Snø er små flak. Frost er en rand når det er 0 °C eller kaldere. Sted i svaret vises aldri.</p>
     </header>
     <main class="wrap">
+      <section class="panel" id="hjem-iot" aria-labelledby="hjem-iot-tittel">
+        <h2 id="hjem-iot-tittel">Hjem/IoT</h2>
+        <ul class="cards">
+          <li>
+            <figure>
+              <wim-weather-card id="hjem-iot-vaer" src="fixtures/snow-frost-night.json">
+                <a class="card wim-card" href="https://example.org/vaer" data-period="night" data-cloudiness="3" data-precip="snow" data-level="2" data-fog="false" data-thunder="false" data-frost="true" data-status="ok" style="--temp-hue: 210; --temp-mix: 0.210" aria-label="Vær. Snø, natt, −4,2 °C. example.org">
+                  <div class="wim-copy"><h3>Vær</h3><p class="wim-temp">−4,2 °C</p><p class="summary">Snø, natt</p><span class="url">example.org</span><p class="wim-meta">Oppdatert 12:00</p></div>
+                </a>
+              </wim-weather-card>
+              <figcaption>snø og frost · natt</figcaption>
+            </figure>
+          </li>
+        </ul>
+      </section>
       <section class="panel" id="tilstander" aria-labelledby="tilstander-tittel">
         <h2 id="tilstander-tittel">Tilstander</h2>
         <ul class="cards">
@@ -680,6 +695,6 @@
         </ul>
       </section>
     </main>
-    <script type="module" src="wim-weather-card.js?v=20261209b"></script>
+    <script type="module" src="wim-weather-card.js?v=20261209c"></script>
   </body>
 </html>

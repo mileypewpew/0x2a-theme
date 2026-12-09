@@ -16,7 +16,7 @@ const NAMES = [
   "uTemp", "uFog", "uThunder", "uMotion", "uHasSun", "uAzimuth", "uElevation",
   "uWindX", "uWindBoost", "uGust", "uMm", "uHaze",
   "uHasMoon", "uMoonAz", "uMoonEl", "uMoonIllum", "uMoonLimb", "uMoonNorth",
-  "uSnow", "uFrost", "uFlakes", "uRim", "uDpr",
+  "uSnow", "uFrost", "uFlakes", "uRim", "uRadius", "uDpr",
 ];
 
 function compile(gl, type, source) {
@@ -59,11 +59,11 @@ function precisionLine(gl, prefer) {
 export function createQuadRenderer(fragmentSource, onLost) {
   const canvas = document.createElement("canvas");
   const gl = canvas.getContext("webgl", {
-    alpha: false,
+    alpha: true,
     antialias: false,
     depth: false,
     stencil: false,
-    premultipliedAlpha: true,
+    premultipliedAlpha: false,
     preserveDrawingBuffer: true,
     failIfMajorPerformanceCaveat: false,
     powerPreference: "low-power",
@@ -151,6 +151,8 @@ export function createQuadRenderer(fragmentSource, onLost) {
       gl.uniform1f(loc.uFrost, values.uFrost);
       gl.uniform1f(loc.uFlakes, values.uFlakes);
       gl.uniform1f(loc.uRim, values.uRim);
+      const radius = values.uRadius;
+      gl.uniform4f(loc.uRadius, radius[0], radius[1], radius[2], radius[3]);
       gl.uniform1f(loc.uDpr, values.uDpr);
       gl.drawArrays(gl.TRIANGLES, 0, 6);
     },
