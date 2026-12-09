@@ -9,6 +9,12 @@ og prosjektet følger [semver](https://semver.org/lang/nb/).
 
 - Værkortet tegner snøflak og frostrand. Snø når symbolet er snø eller sludd, eller når nedbør er over 0 og temperaturen er under 0 °C. Frost når temperaturen er 0 °C eller lavere. Flakene er små og faller rolig. Frosten ligger i kanten, utenpå teksten. Uten WebGL eller ved redusert bevegelse brukes en stillestående CSS-kant og faste flak. Smale kort får færre flak. Skjult fane og kort utenfor bildet tegnes ikke.
 
+### Fikset
+
+- Snøflak vises for snø- og sluddsymboler, også byger og suffiksene `_day`, `_night` og `_polartwilight`, og når det allerede faller nedbør under 0 °C. Flakene er myke og fordelt over kortet, 48 på brede kort og 16 under 480 px. Etter stedsbytte eller posisjon tegnes scenen på nytt med det nye været.
+- Frostranden er en myk rimkant på 12 px, uten kornete pikselstøy. Teksten ligger fortsatt innenfor kanten. Det gjelder lys og mørk himmel, og CSS-kanten når shaderen ikke kjører.
+- Bunnen etter et værkall sier «Hentet» og klokken da kortet tok svaret i bruk. `updated` er modellkjøringen og kan være lik for flere steder. Er den eldre enn 90 minutter, står også «varsel» med den tiden.
+
 ### Endret
 
 - Stedvelgeren på værkortet bruker et tydeligere tannhjul, med korte tenner, tykk ring og tre eiker, så knappen ikke ligner et snøfnugg.

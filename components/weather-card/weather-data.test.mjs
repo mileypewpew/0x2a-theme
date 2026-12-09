@@ -8,8 +8,10 @@ import {
   debugFacts,
   domSurface,
   FROST_RIM_PX,
+  describeFreshness,
   formatDebugOverlay,
   formatTempC,
+  formatTime,
   frostAmount,
   hazeAmount,
   isStale,
@@ -695,6 +697,37 @@ test("snøflak og frost følger symbol, nedbør og temperatur", () => {
   assert.equal(frostAmount(0) > 0, true);
   assert.equal(frostAmount(-16), 1);
   assert.equal(snowActive(mapSymbolCode("clearsky_night", true), 0, null), false);
+  const showers = [
+    "snow",
+    "snow_day",
+    "snow_night",
+    "snow_polartwilight",
+    "snowshowers_day",
+    "snowshowers_night",
+    "snowshowers_polartwilight",
+    "lightsnow",
+    "lightsnow_day",
+    "lightsnow_night",
+    "lightsnowshowers_night",
+    "heavysnow",
+    "heavysnow_day",
+    "heavysnowshowers_polartwilight",
+    "sleet",
+    "sleet_night",
+    "sleetshowers_day",
+    "lightsleetshowers_night",
+    "heavysleet_polartwilight",
+  ];
+  for (const code of showers) {
+    const scene = mapSymbolCode(code, undefined);
+    assert.equal(snowActive(scene, 4, null), true, code);
+    assert.equal(scene.precip === "snow" || scene.precip === "sleet", true, code);
+  }
+  const dryNight = mapSymbolCode("partlycloudy_night", true);
+  assert.equal(snowActive(dryNight, -0.4, { amount: 0.2, interval_hours: 1 }), false);
+  const raining = mapSymbolCode("rain_night", true);
+  assert.equal(snowActive(raining, -0.4, { amount: 0.2, interval_hours: 1 }), true);
+  assert.equal(snowActive(raining, -0.4, { amount: 0, interval_hours: 1 }), false);
   assert.equal(FROST_RIM_PX < 20, true);
   const css = readFileSync(new URL("./wim-weather-card.css", import.meta.url), "utf8");
   assert.match(css, /--wim-rim:\s*12px/);
@@ -707,9 +740,60 @@ test("snøflak og frost følger symbol, nedbør og temperatur", () => {
   assert.match(card, /uFrost/);
   assert.match(card, /uFlakes/);
   assert.match(card, /float rainStreak\(/);
+  assert.match(card, /1\.0 - smoothstep\(radPx \* 0\.2, radPx, dist\)/);
+  assert.equal(card.includes("uv.x * 42.0"), false);
+  assert.equal(card.includes("uv.x * 88.0"), false);
+  assert.match(card, /uniform float uDpr/);
+  assert.match(card, /function repaintNow/);
+  assert.match(card, /receivedAt/);
   assert.equal(/shadertoy/i.test(card), false);
   assert.equal(/shadertoy/i.test(readFileSync(new URL("./gl-quad.js", import.meta.url), "utf8")), false);
 });
+
+test("hentetid er klokken da kortet tok svaret, ikke modellkjøringen", () => {
+  const received = Date.parse("2026-12-09T22:05:00Z");
+  const showers = JSON.parse(readFileSync(new URL("./fixtures/snow-showers-night.json", import.meta.url), "utf8"));
+  const parsed = parseWeatherPayload({
+    ...showers,
+    source: {
+      id: "met",
+      fetched: "2026-12-09T21:28:10Z",
+      location: { name: "qxloc", lat: 0, lon: 0 },
+    },
+  });
+  assert.equal("source" in parsed.payload, false);
+  assert.equal("fetched" in parsed.payload, false);
+  const model = resolveWeather(parsed.payload, received, { receivedAt: received });
+  assert.equal(model.scene.precip, "snow");
+  assert.equal(model.condition, "Snø, natt");
+  assert.equal(snowActive(model.scene, model.temp, model.precipitation), true);
+  assert.equal(model.stale, false);
+  assert.equal(model.updatedText, `Hentet ${formatTime(new Date(received).toISOString())}`);
+  assert.equal(model.updatedText.includes("21:28") || model.updatedText.includes("22:28"), false);
+  const position = JSON.parse(readFileSync(new URL("./fixtures/geo-snow.json", import.meta.url), "utf8"));
+  const geo = resolveWeather(parseWeatherPayload(position).payload, received, { receivedAt: received });
+  assert.equal(geo.scene.precip, "snow");
+  assert.equal(geo.condition, "Snø, natt");
+  assert.equal(snowActive(geo.scene, geo.temp, geo.precipitation), true);
+  assert.equal(domSurface(geo).data.frost, "true");
+  const stale = resolveWeather({
+    temp: -3,
+    symbol_code: "snowshowers_night",
+    updated: "2026-11-01T09:10:00.000Z",
+    is_night: true,
+  }, received, { receivedAt: received });
+  assert.equal(stale.stale, true);
+  assert.equal(
+    stale.updatedText,
+    `Hentet ${formatTime(new Date(received).toISOString())} · varsel ${formatTime("2026-11-01T09:10:00.000Z")}`,
+  );
+  assert.equal(describeFreshness("2026-12-09T21:28:00Z", false, null), formatUpdatedSafe("2026-12-09T21:28:00Z"));
+});
+
+function formatUpdatedSafe(iso) {
+  const time = formatTime(iso);
+  return `Oppdatert ${time}`;
+}
 
 test("tekst mot scrim holder AA", () => {
   const pairs = [

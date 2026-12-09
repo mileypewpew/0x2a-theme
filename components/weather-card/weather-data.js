@@ -190,6 +190,26 @@ export function formatUpdated(iso, stale) {
   return `${stale ? "Sist oppdatert" : "Oppdatert"} ${time}`;
 }
 
+/**
+ * Klokken i bunnen. Uten hentetidspunkt er `updated` teksten, som før.
+ * Med hentetidspunkt er det når kortet tok svaret i bruk, ikke modellkjøringen.
+ * Er modellen eldre enn 90 minutter, står varselets tid i tillegg.
+ */
+export function describeFreshness(updated, stale, receivedAt) {
+  if (Number.isFinite(receivedAt)) {
+    const fetched = formatTime(new Date(receivedAt).toISOString());
+    if (fetched) {
+      if (stale && updated && updated !== "now") {
+        const forecast = formatTime(updated);
+        if (forecast) return `Hentet ${fetched} · varsel ${forecast}`;
+      }
+      return `Hentet ${fetched}`;
+    }
+  }
+  if (!updated || updated === "now") return "";
+  return formatUpdated(updated, stale);
+}
+
 export function isStale(updated, now = Date.now()) {
   if (!updated || updated === "now") return false;
   const then = Date.parse(updated);
@@ -469,7 +489,7 @@ export function windMotion(wind) {
   };
 }
 
-export function resolveWeather(payload, now = Date.now()) {
+export function resolveWeather(payload, now = Date.now(), options = {}) {
   const temp = Number(payload.temp);
   const hasNight = typeof payload.is_night === "boolean";
   let scene = mapSymbolCode(payload.symbol_code, hasNight ? payload.is_night : undefined);
@@ -479,7 +499,11 @@ export function resolveWeather(payload, now = Date.now()) {
   const updated = typeof payload.updated === "string" ? payload.updated : "";
   const useNow = updated === "now";
   const stale = useNow ? false : isStale(updated, now);
+  const receivedAt = Number.isFinite(options.receivedAt) ? options.receivedAt : null;
   const clockIso = useNow ? new Date(now).toISOString() : updated;
+  let updatedText = "";
+  if (receivedAt != null) updatedText = describeFreshness(updated, stale, receivedAt);
+  else if (clockIso) updatedText = formatUpdated(clockIso, stale);
   const motion = windMotion(payload.wind ?? null);
   return {
     scene,
@@ -488,7 +512,7 @@ export function resolveWeather(payload, now = Date.now()) {
     tempText: formatTempC(temp),
     condition: sceneLabel(scene),
     stale,
-    updatedText: clockIso ? formatUpdated(clockIso, stale) : "",
+    updatedText,
     cssVars: tempCssVars(temp),
     sun: sunPair(payload),
     moon: payload.moon ?? null,

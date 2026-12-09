@@ -82,6 +82,16 @@ test("værkallet får aldri name, og tilbakestilling fjerner lat/lon", () => {
   assert.equal(store.raw.has(PLACE_KEY), false);
 });
 
+test("stedsvalg og posisjon får hver sin vær-URL", () => {
+  const showers = weatherQuery("/api/weather", { lat: 60.1, lon: 10.2, name: "Teststed" });
+  const position = weatherQuery("/api/weather", { lat: 59.91, lon: 10.75, name: "Min posisjon" });
+  assert.equal(showers, "/api/weather?lat=60.1&lon=10.2");
+  assert.equal(position, "/api/weather?lat=59.91&lon=10.75");
+  assert.notEqual(showers, position);
+  assert.equal(showers.includes("name="), false);
+  assert.equal(position.includes("name="), false);
+});
+
 test("geokoding leser treff og viser all kreditering", () => {
   const raw = JSON.parse(readFileSync(new URL("./fixtures/geocode-1.0.json", import.meta.url), "utf8"));
   assert.equal(JSON.stringify(raw).includes("location"), false);

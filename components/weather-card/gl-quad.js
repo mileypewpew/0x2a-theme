@@ -16,7 +16,7 @@ const NAMES = [
   "uTemp", "uFog", "uThunder", "uMotion", "uHasSun", "uAzimuth", "uElevation",
   "uWindX", "uWindBoost", "uGust", "uMm", "uHaze",
   "uHasMoon", "uMoonAz", "uMoonEl", "uMoonIllum", "uMoonLimb", "uMoonNorth",
-  "uSnow", "uFrost", "uFlakes", "uRim",
+  "uSnow", "uFrost", "uFlakes", "uRim", "uDpr",
 ];
 
 function compile(gl, type, source) {
@@ -151,6 +151,7 @@ export function createQuadRenderer(fragmentSource, onLost) {
       gl.uniform1f(loc.uFrost, values.uFrost);
       gl.uniform1f(loc.uFlakes, values.uFlakes);
       gl.uniform1f(loc.uRim, values.uRim);
+      gl.uniform1f(loc.uDpr, values.uDpr);
       gl.drawArrays(gl.TRIANGLES, 0, 6);
     },
     dispose() {
