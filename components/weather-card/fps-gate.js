@@ -13,6 +13,33 @@ export const FPS_GATE = {
   gapMs: 250,
 };
 
+/** Flak og DPR. Smalt kort, eller høy DPR på et mellomstort kort, får det lave budsjettet. */
+export const EFFECT_BUDGET = {
+  narrowCssPx: 480,
+  flakesWide: 48,
+  flakesNarrow: 16,
+  dprWide: 2,
+  dprNarrow: 1,
+  highDpr: 2,
+  highDprWidth: 720,
+};
+
+export function effectBudget(cssWidth, deviceRatio) {
+  const width = Number(cssWidth);
+  const ratio = Number.isFinite(deviceRatio) && deviceRatio > 0 ? deviceRatio : 1;
+  const known = Number.isFinite(width) && width > 0;
+  const narrow = !known || width < EFFECT_BUDGET.narrowCssPx;
+  const high = ratio >= EFFECT_BUDGET.highDpr && known && width < EFFECT_BUDGET.highDprWidth;
+  const dpr = Math.min(ratio, narrow ? EFFECT_BUDGET.dprNarrow : EFFECT_BUDGET.dprWide);
+  const flakes = narrow || high ? EFFECT_BUDGET.flakesNarrow : EFFECT_BUDGET.flakesWide;
+  return { narrow, dpr, flakes };
+}
+
+/** Skjult fane eller ingen synlige kort: løkken skal stå. */
+export function animationPaused(hidden, anyVisible) {
+  return Boolean(hidden) || !anyVisible;
+}
+
 export function createFpsGate() {
   return { locked: false, paused: false, firstAt: 0, samples: [], fps: null };
 }

@@ -23,13 +23,15 @@ Bytt mellom lyst og mørkt sidetema i nettleseren. Selve været har eget lys, s�
 
 `<wim-weather-card>` er ett custom element. Hele kortet er én lenke, med tilgjengelig navn og synlig fokusring (3 px aksent, offset 3 px, fra temaet).
 
-Uten JavaScript er innholdet vanlig HTML: tittel, temperatur, beskrivelse, grått domene rett under beskrivelsen, og tidspunkt. Himmel kommer fra CSS. Uten WebGL1, ved `prefers-reduced-motion: reduce`, ved `saveData`, eller når økten er låst til reserven, tegnes en SVG. Lav FPS etter 2,5 s oppvarming låser statisk SVG for resten av økten når både snitt og median i et 4 s-vindu ligger under 30. Skjult fane, kort utenfor skjermen og pause mates ikke inn. Vinduet nullstilles etter pause og etter ett hopp på 250 ms eller mer. Ekte tapt WebGL-kontekst gjør det samme. Å kaste rendereren når siste kort kobles fra gjør det ikke. Det er ingen vei tilbake til shaderen i samme økt etter en ekte lås.
+Uten JavaScript er innholdet vanlig HTML: tittel, temperatur, beskrivelse, grått domene rett under beskrivelsen, og tidspunkt. Himmel kommer fra CSS. Uten WebGL1, ved `prefers-reduced-motion: reduce`, ved `saveData`, eller når økten er låst til reserven, tegnes en SVG. Snø er da faste, små sirkler. Frost er en CSS-gradient langs kanten, 12 px, smalere enn kortets 20 px padding, så den ikke ligger oppå teksten. Lav FPS etter 2,5 s oppvarming låser statisk SVG for resten av økten når både snitt og median i et 4 s-vindu ligger under 30. Skjult fane, kort utenfor skjermen og pause mates ikke inn. Vinduet nullstilles etter pause og etter ett hopp på 250 ms eller mer. Ekte tapt WebGL-kontekst gjør det samme. Å kaste rendereren når siste kort kobles fra gjør det ikke. Det er ingen vei tilbake til shaderen i samme økt etter en ekte lås.
 
 Med WebGL1 og bevegelse tillatt tegnes ett fullskjerms-kvad. Det er ingen CDN, ingen Three.js og ingen bygging av siden. Fragmentet er GLSL ES 1.00. `highp` brukes når kortet har det, ellers `mediump`. Scenen er bare bakgrunn (`aria-hidden`), bak en scrim, bak teksten.
 
 Én delt WebGL-renderer tegner ett fullskjerms-kvad og blitter resultatet til hvert korts eget canvas. Kort utenfor skjermen pauseres med `IntersectionObserver`. Skjult fane pauseres med `visibilitychange`. `disconnectedCallback` kobler fra observatøren og kaster rendereren når siste WebGL-kort er borte.
 
 Scenen styres av `symbol_code`, `is_night` og temperatur. Minst klart, lettskyet/skyet, regn, snø og natt (måne og stjerner). Varmere temperatur trekker himmelen mot gult, kaldere mot blått. Regn ved 0 °C og kaldere blir sludd, og ved −2 °C og kaldere snø. Et symbol som allerede er snø smeltes ikke.
+
+Snøflak tegnes når symbolet er en snø- eller sluddvariant, eller når det allerede er nedbør, mengden er over 0 og temperaturen er under 0 °C. Et tørt symbol får ikke flak, selv om `precipitation.amount` er satt. Flakene er små og myke, med langsom drift, ikke ikoner. Budsjettet er 48 flak på et bredt kort. Under 480 px CSS-bredde, eller når DPR er minst 2 og bredden er under 720 px, er budsjettet 16. DPR klemmes til 1 under 480 px og til 2 ellers. Frost tegnes når temperaturen er 0 °C eller lavere: en krystallrand i shaderen, og den samme 12 px kanten i CSS når shaderen ikke kjører. Randen ligger bak teksten. Glassdråper er ikke med.
 
 Målene følger v0.1-kortet: 20 px padding, 20 px radius, `--card-min-h: 8.75rem` fra 640 px, ingen min-høyde under det.
 
@@ -56,7 +58,11 @@ components/weather-card/
   fixtures/moon-waning-crescent.json
   fixtures/moon-waxing-crescent.json
   fixtures/now.json
+  fixtures/frost.json
   fixtures/rain-night.json
+  fixtures/snow-frost.json
+  fixtures/snow-frost-night.json
+  fixtures/snow-warm.json
   fixtures/geocode-1.0.json
   fixtures/unavailable.json
   gl-quad.js              rå WebGL1-kvad, uten Three.js
@@ -125,16 +131,16 @@ Gzip under er `gzip -9` (`gzip.compress` nivå 9). Målesiden bruker `Compressio
 
 | Fil | Rå | gzip -9 |
 | --- | ---: | ---: |
-| `wim-weather-card.js` | 43 820 byte | 12 371 byte (12,4 kB) |
-| `gl-quad.js` | 5 061 byte | 1 764 byte (1,8 kB) |
-| `weather-data.js` | 22 764 byte | 7 092 byte (7,1 kB) |
+| `wim-weather-card.js` | 45 789 byte | 12 919 byte (12,9 kB) |
+| `gl-quad.js` | 5 285 byte | 1 812 byte (1,8 kB) |
+| `weather-data.js` | 23 839 byte | 7 395 byte (7,4 kB) |
 | `weather-place.js` | 14 130 byte | 4 417 byte (4,4 kB) |
-| `fps-gate.js` | 2 029 byte | 837 byte |
-| `wim-weather-card.css` | 12 067 byte | 3 174 byte (3,2 kB) |
-| Kortkode til sammen (js + css, sum av gzip) | 99 871 byte | 29 655 byte (29,7 kB) |
-| Samme filer gzip-et som én blob | | 28 385 byte (28,4 kB) |
+| `fps-gate.js` | 3 042 byte | 1 229 byte (1,2 kB) |
+| `wim-weather-card.css` | 13 638 byte | 3 487 byte (3,5 kB) |
+| Kortkode til sammen (js + css, sum av gzip) | 105 723 byte | 31 259 byte (31,3 kB) |
+| Samme filer gzip-et som én blob | | 29 953 byte (30,0 kB) |
 
-Før rå WebGL var Three.js 189 462 byte gzip -9. Etter rå WebGL, før kontrakt 1.1, var kortkoden 16,5 kB summert. Med vind og nedbør er den 20,5 kB. Med månefase er den 24,3 kB. Med stedvelger er den 29,7 kB, 5 335 byte mer enn 24 320 byte. Three.js er fortsatt borte. Overflaten er støy og noen ellipser, ikke et bilde.
+Før rå WebGL var Three.js 189 462 byte gzip -9. Etter rå WebGL, før kontrakt 1.1, var kortkoden 16,5 kB summert. Med vind og nedbør er den 20,5 kB. Med månefase er den 24,3 kB. Med stedvelger er den 29,8 kB. Med snøflak og frostrand er den 31,4 kB. Med kartnål i stedet for tannhjul er den 31,3 kB. Three.js er fortsatt borte. Overflaten er støy og noen ellipser, ikke et bilde.
 
 Kjørt headless i denne virtuelle maskinen, Chrome med SwiftShader. **Dette er ikke en vanlig laptop.** Render-strengen skrives ikke ut. Åpne `bench.html` på egen maskin for tall som gjelder den. Tabellen under er den eldre Three.js-kjøringen. `?freeze=2` holder shader-tiden stille, til sammenligning.
 
@@ -207,7 +213,8 @@ node scripts/weather-card-sums.mjs --check
 - Scenen er ett shader-kvad (himmel, sol, måne, stjerner, skyer, nedbør, tåke, lyn), ikke en modellert 3D-verden.
 - Den delte bufferen får ny størrelse når kortene har ulik høyde. Størrelsen kvantiseres til 4 px.
 - `fixtures/now.json` har et fast tidsstempel og blir eldre enn 90 minutter. `updated="now"` på demo-kortene holdes ferskt.
-- Temperatur fryser regn til sludd eller snø. Den gjør ikke et snøsymbol om til regn.
+- Temperatur fryser regn til sludd eller snø. Den gjør ikke et snøsymbol om til regn. Snøflak følger symbolet eller nedbør under null. Frost følger temperaturen, også når det er opphold.
+- Glassdråper på ruten er ikke med.
 - MET-attribusjon vises bare for vertsnavnet `wim.fm`.
 - Klokken er nettleserens sone, ikke en fast sone.
 - Uten `moon` er nattsigden den samme i shader og SVG, valgt med `skyDisc`. Med `moon` har begge fase, rotasjon og plassering. SVG-teksturen er ellipser, ikke shader-støyen. SVG-nedbør heller med vinden, men SVG-skyene driver ikke.

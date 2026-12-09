@@ -6,7 +6,7 @@
     <title>Værkort — prototype</title>
     <meta name="description" content="Prototype av wim-weather-card med shader-bakgrunn.">
     <link rel="stylesheet" href="../../dist/0x2a.css">
-    <link rel="stylesheet" href="wim-weather-card.css">
+    <link rel="stylesheet" href="wim-weather-card.css?v=20261209">
     <link rel="stylesheet" href="demo.css">
   </head>
   <body>
@@ -14,7 +14,7 @@
       <p class="kicker">0x2a-theme 0.1.0 · prototype</p>
       <h1>Værkort</h1>
       <p class="scheme">Aktivt sidetema: <span class="only-light">lyst</span><span class="only-dark">mørkt</span>. Selve været har eget lys.</p>
-      <p class="intro">Hvert kort er én lenke. Teksten ligger i HTML og kan leses uten JavaScript. Scenen er bare bakgrunn. Shaderen brukes når WebGL finnes og bevegelse er tillatt. Ellers vises SVG. <code>is_night</code> styrer teksten. Solhøyde og asimut brukes bare når begge er tall. Vind og nedbør fra kontrakt 1.1 endrer helling, fart og tetthet. Kontrakt 1.2 kan ha en måne. Uten den står nattsigden som før. Sted i svaret vises aldri.</p>
+      <p class="intro">Hvert kort er én lenke. Teksten ligger i HTML og kan leses uten JavaScript. Scenen er bare bakgrunn. Shaderen brukes når WebGL finnes og bevegelse er tillatt. Ellers vises SVG. <code>is_night</code> styrer teksten. Solhøyde og asimut brukes bare når begge er tall. Vind og nedbør fra kontrakt 1.1 endrer helling, fart og tetthet. Kontrakt 1.2 kan ha en måne. Uten den står nattsigden som før. Snø er små flak. Frost er en rand når det er 0 °C eller kaldere. Sted i svaret vises aldri.</p>
     </header>
     <main class="wrap">
       <section class="panel" id="tilstander" aria-labelledby="tilstander-tittel">
@@ -135,7 +135,7 @@
           <li>
             <figure>
               <wim-weather-card symbol-code="rain" temp="-0.8" is-night="false" updated="now">
-                <a class="card wim-card" href="https://example.org/vaer" data-period="day" data-cloudiness="3" data-precip="sleet" data-level="2" data-fog="false" data-thunder="false" data-status="ok" style="--temp-hue: 210; --temp-mix: 0.040" aria-label="Vær. Sludd, −0,8 °C. Oppdatert 19:45. example.org">
+                <a class="card wim-card" href="https://example.org/vaer" data-period="day" data-cloudiness="3" data-precip="sleet" data-level="2" data-fog="false" data-thunder="false" data-frost="true" data-status="ok" style="--temp-hue: 210; --temp-mix: 0.040" aria-label="Vær. Sludd, −0,8 °C. Oppdatert 19:45. example.org">
                   <div class="wim-copy">
                     <h3>Vær</h3>
                     <p class="wim-temp">−0,8 °C</p>
@@ -151,7 +151,7 @@
           <li>
             <figure>
               <wim-weather-card symbol-code="lightsnow_day" temp="-3.4" is-night="false" updated="now">
-                <a class="card wim-card" href="https://example.org/vaer" data-period="day" data-cloudiness="3" data-precip="snow" data-level="1" data-fog="false" data-thunder="false" data-status="ok" style="--temp-hue: 210; --temp-mix: 0.170" aria-label="Vær. Lett snø, −3,4 °C. Oppdatert 19:45. example.org">
+                <a class="card wim-card" href="https://example.org/vaer" data-period="day" data-cloudiness="3" data-precip="snow" data-level="1" data-fog="false" data-thunder="false" data-frost="true" data-status="ok" style="--temp-hue: 210; --temp-mix: 0.170" aria-label="Vær. Lett snø, −3,4 °C. Oppdatert 19:45. example.org">
                   <div class="wim-copy">
                     <h3>Vær</h3>
                     <p class="wim-temp">−3,4 °C</p>
@@ -167,7 +167,7 @@
           <li>
             <figure>
               <wim-weather-card symbol-code="snow_day" temp="-4.2" is-night="false" updated="now">
-                <a class="card wim-card" href="https://example.org/vaer" data-period="day" data-cloudiness="3" data-precip="snow" data-level="2" data-fog="false" data-thunder="false" data-status="ok" style="--temp-hue: 210; --temp-mix: 0.210" aria-label="Vær. Snø, −4,2 °C. Oppdatert 19:45. example.org">
+                <a class="card wim-card" href="https://example.org/vaer" data-period="day" data-cloudiness="3" data-precip="snow" data-level="2" data-fog="false" data-thunder="false" data-frost="true" data-status="ok" style="--temp-hue: 210; --temp-mix: 0.210" aria-label="Vær. Snø, −4,2 °C. Oppdatert 19:45. example.org">
                   <div class="wim-copy">
                     <h3>Vær</h3>
                     <p class="wim-temp">−4,2 °C</p>
@@ -183,7 +183,7 @@
           <li>
             <figure>
               <wim-weather-card symbol-code="heavysnow" temp="-8.6" is-night="true" updated="now">
-                <a class="card wim-card" href="https://example.org/vaer" data-period="night" data-cloudiness="3" data-precip="snow" data-level="3" data-fog="false" data-thunder="false" data-status="ok" style="--temp-hue: 210; --temp-mix: 0.430" aria-label="Vær. Kraftig snø, natt, −8,6 °C. Oppdatert 19:45. example.org">
+                <a class="card wim-card" href="https://example.org/vaer" data-period="night" data-cloudiness="3" data-precip="snow" data-level="3" data-fog="false" data-thunder="false" data-frost="true" data-status="ok" style="--temp-hue: 210; --temp-mix: 0.430" aria-label="Vær. Kraftig snø, natt, −8,6 °C. Oppdatert 19:45. example.org">
                   <div class="wim-copy">
                     <h3>Vær</h3>
                     <p class="wim-temp">−8,6 °C</p>
@@ -199,7 +199,7 @@
           <li>
             <figure>
               <wim-weather-card symbol-code="clearsky_night" temp="-6" is-night="true" updated="now">
-                <a class="card wim-card" href="https://example.org/vaer" data-period="night" data-cloudiness="0" data-precip="none" data-level="0" data-fog="false" data-thunder="false" data-status="ok" style="--temp-hue: 210; --temp-mix: 0.300" aria-label="Vær. Klart, natt, −6,0 °C. Oppdatert 19:45. example.org">
+                <a class="card wim-card" href="https://example.org/vaer" data-period="night" data-cloudiness="0" data-precip="none" data-level="0" data-fog="false" data-thunder="false" data-frost="true" data-status="ok" style="--temp-hue: 210; --temp-mix: 0.300" aria-label="Vær. Klart, natt, −6,0 °C. Oppdatert 19:45. example.org">
                   <div class="wim-copy">
                     <h3>Vær</h3>
                     <p class="wim-temp">−6,0 °C</p>
@@ -295,7 +295,7 @@
           <li>
             <figure>
               <wim-weather-card symbol-code="fair_polartwilight" temp="-1.2" is-night="false" updated="now">
-                <a class="card wim-card" href="https://example.org/vaer" data-period="twilight" data-cloudiness="1" data-precip="none" data-level="0" data-fog="false" data-thunder="false" data-status="ok" style="--temp-hue: 210; --temp-mix: 0.060" aria-label="Vær. Lettskyet, skumring, −1,2 °C. Oppdatert 19:45. example.org">
+                <a class="card wim-card" href="https://example.org/vaer" data-period="twilight" data-cloudiness="1" data-precip="none" data-level="0" data-fog="false" data-thunder="false" data-frost="true" data-status="ok" style="--temp-hue: 210; --temp-mix: 0.060" aria-label="Vær. Lettskyet, skumring, −1,2 °C. Oppdatert 19:45. example.org">
                   <div class="wim-copy">
                     <h3>Vær</h3>
                     <p class="wim-temp">−1,2 °C</p>
@@ -311,7 +311,7 @@
           <li>
             <figure>
               <wim-weather-card symbol-code="clearsky_night" temp="-12" is-night="true" sun-azimuth="180" sun-elevation="-40" updated="now">
-                <a class="card wim-card" href="https://example.org/vaer" data-period="night" data-cloudiness="0" data-precip="none" data-level="0" data-fog="false" data-thunder="false" data-status="ok" style="--temp-hue: 210; --temp-mix: 0.600" aria-label="Vær. Klart, natt, −12,0 °C. example.org">
+                <a class="card wim-card" href="https://example.org/vaer" data-period="night" data-cloudiness="0" data-precip="none" data-level="0" data-fog="false" data-thunder="false" data-frost="true" data-status="ok" style="--temp-hue: 210; --temp-mix: 0.600" aria-label="Vær. Klart, natt, −12,0 °C. example.org">
                   <div class="wim-copy">
                     <h3>Vær</h3>
                     <p class="wim-temp">−12,0 °C</p>
@@ -343,7 +343,7 @@
           <li>
             <figure>
               <wim-weather-card symbol-code="snow" temp="-2" is-night="true" updated="2026-11-01T09:10:00.000Z">
-                <a class="card wim-card" href="https://example.org/vaer" data-period="night" data-cloudiness="3" data-precip="snow" data-level="2" data-fog="false" data-thunder="false" data-status="stale" style="--temp-hue: 210; --temp-mix: 0.100" aria-label="Vær. Snø, natt, −2,0 °C. Sist oppdatert 09:10. example.org">
+                <a class="card wim-card" href="https://example.org/vaer" data-period="night" data-cloudiness="3" data-precip="snow" data-level="2" data-fog="false" data-thunder="false" data-frost="true" data-status="stale" style="--temp-hue: 210; --temp-mix: 0.100" aria-label="Vær. Snø, natt, −2,0 °C. Sist oppdatert 09:10. example.org">
                   <div class="wim-copy">
                     <h3>Vær</h3>
                     <p class="wim-temp">−2,0 °C</p>
@@ -521,6 +521,52 @@
           </li>
         </ul>
       </section>
+      <section class="panel" id="sno-frost" aria-labelledby="sno-frost-tittel">
+        <h2 id="sno-frost-tittel">Snø og frost</h2>
+        <p class="note">Snø når symbolet er snø eller sludd, eller når det faller noe under 0 °C. Frost når temperaturen er 0 °C eller lavere. Randen er smalere enn tekstens padding. Uten WebGL, eller ved redusert bevegelse, står flakene og frostranden stille. Smale kort får færre flak.</p>
+        <ul class="cards">
+          <li>
+            <figure>
+              <wim-weather-card id="fx-snow" src="fixtures/snow-warm.json">
+                <a class="card wim-card" href="https://example.org/vaer" data-period="day" data-cloudiness="3" data-precip="snow" data-level="2" data-fog="false" data-thunder="false" data-frost="false" data-status="ok" style="--temp-hue: 32; --temp-mix: 0.096" aria-label="Vær. Snø, 2,4 °C. example.org">
+                  <div class="wim-copy"><h3>Vær</h3><p class="wim-temp">2,4 °C</p><p class="summary">Snø</p><span class="url">example.org</span><p class="wim-meta">Oppdatert 12:00</p></div>
+                </a>
+              </wim-weather-card>
+              <figcaption>snø · 2,4 °C · flak, ingen frost</figcaption>
+            </figure>
+          </li>
+          <li>
+            <figure>
+              <wim-weather-card id="fx-frost" src="fixtures/frost.json">
+                <a class="card wim-card" href="https://example.org/vaer" data-period="night" data-cloudiness="0" data-precip="none" data-level="0" data-fog="false" data-thunder="false" data-frost="true" data-status="ok" style="--temp-hue: 210; --temp-mix: 0.300" aria-label="Vær. Klart, natt, −6,0 °C. example.org">
+                  <div class="wim-copy"><h3>Vær</h3><p class="wim-temp">−6,0 °C</p><p class="summary">Klart, natt</p><span class="url">example.org</span><p class="wim-meta">Oppdatert 12:00</p></div>
+                </a>
+              </wim-weather-card>
+              <figcaption>frost · −6,0 °C · klar natt, ingen flak</figcaption>
+            </figure>
+          </li>
+          <li>
+            <figure>
+              <wim-weather-card id="fx-both" src="fixtures/snow-frost.json">
+                <a class="card wim-card" href="https://example.org/vaer" data-period="day" data-cloudiness="3" data-precip="snow" data-level="2" data-fog="false" data-thunder="false" data-frost="true" data-status="ok" style="--temp-hue: 210; --temp-mix: 0.210" aria-label="Vær. Snø, −4,2 °C. example.org">
+                  <div class="wim-copy"><h3>Vær</h3><p class="wim-temp">−4,2 °C</p><p class="summary">Snø</p><span class="url">example.org</span><p class="wim-meta">Oppdatert 12:00</p></div>
+                </a>
+              </wim-weather-card>
+              <figcaption>begge · −4,2 °C · snø og frost, dag</figcaption>
+            </figure>
+          </li>
+          <li>
+            <figure>
+              <wim-weather-card id="fx-both-night" src="fixtures/snow-frost-night.json">
+                <a class="card wim-card" href="https://example.org/vaer" data-period="night" data-cloudiness="3" data-precip="snow" data-level="2" data-fog="false" data-thunder="false" data-frost="true" data-status="ok" style="--temp-hue: 210; --temp-mix: 0.210" aria-label="Vær. Snø, natt, −4,2 °C. example.org">
+                  <div class="wim-copy"><h3>Vær</h3><p class="wim-temp">−4,2 °C</p><p class="summary">Snø, natt</p><span class="url">example.org</span><p class="wim-meta">Oppdatert 12:00</p></div>
+                </a>
+              </wim-weather-card>
+              <figcaption>begge · −4,2 °C · snø og frost, natt</figcaption>
+            </figure>
+          </li>
+        </ul>
+      </section>
       <section class="panel" id="mane" aria-labelledby="mane-tittel">
         <h2 id="mane-tittel">Måne</h2>
         <p class="note">Kontrakt 1.2, lokale fiksturer. Uten <code>moon</code> står nattsigden som før. Under horisonten tegnes ingen skive. <code>data-debug</code> viser fase, belysning og høyde, aldri <code>source</code>.</p>
@@ -624,6 +670,6 @@
         </ul>
       </section>
     </main>
-    <script type="module" src="wim-weather-card.js"></script>
+    <script type="module" src="wim-weather-card.js?v=20261209"></script>
   </body>
 </html>

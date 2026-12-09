@@ -1,0 +1,21 @@
+{
+  "contract": "1.2",
+  "temp": -6,
+  "symbol_code": "clearsky_night",
+  "updated": "2026-12-09T12:00:00Z",
+  "is_night": true,
+  "sun_azimuth": 210,
+  "sun_elevation": -28,
+  "humidity": 64,
+  "pressure": 1024,
+  "moon": {
+    "phase": 181.5,
+    "illumination": 0.999,
+    "phase_key": "full",
+    "age_days": 14.8,
+    "azimuth": 150,
+    "elevation": 36,
+    "limb": -1.3,
+    "north": -22.9
+  }
+}

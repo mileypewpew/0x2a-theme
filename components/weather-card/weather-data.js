@@ -117,6 +117,34 @@ export function skyDisc(period) {
   return period === "night" ? "moon" : "sun";
 }
 
+/**
+ * Bredde på frostranden i CSS-piksler. Mindre enn kortets 20 px padding,
+ * så rimen ligger utenfor teksten.
+ */
+export const FROST_RIM_PX = 12;
+
+/**
+ * Snøflak når symbolet allerede er snø eller sludd, eller når det faller
+ * noe og temperaturen er under 0 °C. Et tørt symbol får ikke nedbør.
+ */
+export function snowActive(scene, tempC, precipitation) {
+  if (!scene) return false;
+  if (scene.precip === "snow" || scene.precip === "sleet") return true;
+  const temp = Number(tempC);
+  if (!Number.isFinite(temp) || temp >= 0 || scene.precip === "none") return false;
+  const rate = mmPerHour(precipitation);
+  if (rate == null) return scene.precipLevel > 0;
+  return rate > 0;
+}
+
+/** 0 over frysepunktet. Ved 0 °C og kaldere, svakest ved null og mettet rundt −16 °C. */
+export function frostAmount(tempC) {
+  const temp = Number(tempC);
+  if (!Number.isFinite(temp) || temp > 0) return 0;
+  const cold = Math.min(16, -temp);
+  return Math.round((0.42 + (cold / 16) * 0.58) * 1000) / 1000;
+}
+
 /** Regn ved frost vises som sludd eller snø. Snø fra symbolet blir stående. */
 export function applyTemperature(scene, tempC) {
   const temp = Number(tempC);
@@ -483,6 +511,7 @@ export function domSurface(model) {
       level: String(model.scene.precipLevel),
       fog: model.scene.fog ? "true" : "false",
       thunder: model.scene.thunder ? "true" : "false",
+      frost: frostAmount(model.temp) > 0 ? "true" : "false",
       status: model.stale ? "stale" : "ok",
     },
     css: {
