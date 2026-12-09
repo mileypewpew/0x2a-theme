@@ -7,8 +7,10 @@ import {
   applyTemperature,
   debugFacts,
   domSurface,
+  FROST_RIM_PX,
   formatDebugOverlay,
   formatTempC,
+  frostAmount,
   hazeAmount,
   isStale,
   mapSymbolCode,
@@ -28,6 +30,7 @@ import {
   resolveWeather,
   sceneLabel,
   skyDisc,
+  snowActive,
   sunPair,
   tempCssVars,
   windMotion,
@@ -649,6 +652,63 @@ test("shaderen beholder sigden uten moon", () => {
   assert.match(src, /uHasMoon < 0\.5/);
   assert.match(src, /uMoonEl >= 0\.0/);
   assert.match(src, /M232 52 a18 18 0 1 0 36 0 a18 18 0 1 0 -36 0 M245\.5 48\.2 a14 14 0 1 0 28 0 a14 14 0 1 0 -28 0/);
+});
+
+test("snøflak og frost følger symbol, nedbør og temperatur", () => {
+  const snow = mapSymbolCode("snow_day", false);
+  assert.equal(snowActive(snow, 2.4, { amount: 0.4, interval_hours: 1 }), true);
+  assert.equal(frostAmount(2.4), 0);
+  assert.equal(snowActive(mapSymbolCode("lightsleet_day", false), 1, null), true);
+  assert.equal(snowActive(mapSymbolCode("sleetshowers_night", true), 3, null), true);
+  const warmRain = mapSymbolCode("rain", false);
+  assert.equal(snowActive(warmRain, 8, { amount: 2, interval_hours: 1 }), false);
+  assert.equal(frostAmount(8), 0);
+  const frozen = resolveWeather({
+    temp: -1,
+    symbol_code: "rain",
+    updated: "now",
+    is_night: false,
+    precipitation: { amount: 1.2, interval_hours: 1, kind: "rain" },
+  }, Date.parse("2026-12-09T12:00:00Z"));
+  assert.equal(frozen.scene.precip, "sleet");
+  assert.equal(snowActive(frozen.scene, frozen.temp, frozen.precipitation), true);
+  assert.ok(frostAmount(frozen.temp) > 0);
+  assert.equal(domSurface(frozen).data.frost, "true");
+  const coldRain = {
+    ...warmRain,
+    precip: "rain",
+    precipLevel: 2,
+  };
+  assert.equal(snowActive(coldRain, -0.4, { amount: 0.8, interval_hours: 1, mmh: 0.8 }), true);
+  assert.equal(snowActive(coldRain, -0.4, { amount: 0, interval_hours: 1 }), false);
+  const dry = resolveWeather({
+    temp: -5,
+    symbol_code: "clearsky_day",
+    updated: "now",
+    is_night: false,
+    precipitation: { amount: 4, interval_hours: 1, kind: "snow" },
+  }, Date.parse("2026-12-09T12:00:00Z"));
+  assert.equal(dry.scene.precip, "none");
+  assert.equal(snowActive(dry.scene, dry.temp, dry.precipitation), false);
+  assert.equal(dry.condition, "Klart");
+  assert.equal(domSurface(dry).data.frost, "true");
+  assert.equal(frostAmount(0) > 0, true);
+  assert.equal(frostAmount(-16), 1);
+  assert.equal(snowActive(mapSymbolCode("clearsky_night", true), 0, null), false);
+  assert.equal(FROST_RIM_PX < 20, true);
+  const css = readFileSync(new URL("./wim-weather-card.css", import.meta.url), "utf8");
+  assert.match(css, /--wim-rim:\s*12px/);
+  assert.match(css, /data-frost="true"/);
+  assert.match(css, /prefers-reduced-motion:\s*reduce/);
+  const card = readFileSync(new URL("./wim-weather-card.js", import.meta.url), "utf8");
+  assert.match(card, /visibilitychange/);
+  assert.match(card, /IntersectionObserver/);
+  assert.match(card, /animationPaused/);
+  assert.match(card, /uFrost/);
+  assert.match(card, /uFlakes/);
+  assert.match(card, /float rainStreak\(/);
+  assert.equal(/shadertoy/i.test(card), false);
+  assert.equal(/shadertoy/i.test(readFileSync(new URL("./gl-quad.js", import.meta.url), "utf8")), false);
 });
 
 test("tekst mot scrim holder AA", () => {

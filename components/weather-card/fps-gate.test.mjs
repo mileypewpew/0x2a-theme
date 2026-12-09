@@ -1,8 +1,11 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
+  EFFECT_BUDGET,
   FPS_GATE,
+  animationPaused,
   createFpsGate,
+  effectBudget,
   observeFrame,
   pauseFpsSampling,
   resumeFpsSampling,
@@ -88,6 +91,28 @@ test("høy oppdatering, omkring 144 Hz, låser ikke", () => {
   assert.equal(hit, false);
   assert.equal(gate.locked, false);
   assert.ok(gate.fps > 120);
+});
+
+test("flak og DPR skaleres ned på smalt kort", () => {
+  const wide = effectBudget(960, 1);
+  assert.equal(wide.flakes, EFFECT_BUDGET.flakesWide);
+  assert.equal(wide.dpr, 1);
+  assert.equal(wide.narrow, false);
+  const phone = effectBudget(390, 3);
+  assert.equal(phone.flakes, EFFECT_BUDGET.flakesNarrow);
+  assert.equal(phone.dpr, EFFECT_BUDGET.dprNarrow);
+  assert.equal(phone.narrow, true);
+  const retina = effectBudget(1280, 2.5);
+  assert.equal(retina.flakes, EFFECT_BUDGET.flakesWide);
+  assert.equal(retina.dpr, EFFECT_BUDGET.dprWide);
+  const tight = effectBudget(600, 2);
+  assert.equal(tight.narrow, false);
+  assert.equal(tight.flakes, EFFECT_BUDGET.flakesNarrow);
+  assert.equal(tight.dpr, 2);
+  assert.equal(effectBudget(0, 2).flakes, EFFECT_BUDGET.flakesNarrow);
+  assert.equal(animationPaused(true, true), true);
+  assert.equal(animationPaused(false, false), true);
+  assert.equal(animationPaused(false, true), false);
 });
 
 test("pause mates ikke inn, og vinduet starter på nytt", () => {
