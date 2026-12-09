@@ -60,6 +60,7 @@ const FRAGMENT = `
   uniform float uFlakes;
   uniform float uRim;
   uniform vec4 uRadius;
+  uniform float uDpr;
 
   float hash(vec2 p) {
     vec3 p3 = fract(vec3(p.xyx) * 0.1031);
@@ -121,31 +122,38 @@ const FRAGMENT = `
     return clamp(max(near, max(mid * 0.85, far * 0.55)), 0.0, 1.0);
   }
 
+  // Ett rutenett per lag, til sammen omtrent budsjettet i flak. Radien er i
+  // piksler slik at flakene ikke faller under en piksel når kortet er smalt.
   float snow(vec2 uv, float time, float amount, float windX, float windBoost, float budget) {
     float acc = 0.0;
-    float layers = 2.0 + step(24.0, budget);
+    float count = clamp(budget, 1.0, 64.0);
     float aspect = uRes.x / max(uRes.y, 1.0);
+    float px = max(uDpr, 1.0);
     vec2 suv = vec2(uv.x * aspect, uv.y);
-    for (int layer = 0; layer < 3; layer++) {
+    for (int layer = 0; layer < 2; layer++) {
       float depth = float(layer);
-      float live = step(depth + 0.5, layers);
-      float per = max(budget, 1.0) / layers;
+      float share = depth < 0.5 ? 0.62 : 0.38;
+      float per = max(count * share, 1.0);
       float cell = sqrt(aspect / per);
       vec2 g = suv / max(cell, 0.02);
-      float sway = sin(time * (0.28 + depth * 0.06) + g.y * 0.65 + depth * 1.9);
-      g.x += sway * (0.16 + depth * 0.05) + windX * (0.42 + depth * 0.16);
+      float sway = sin(time * (0.24 + depth * 0.05) + g.y * 0.55 + depth * 1.7);
+      g.x += sway * (0.22 + depth * 0.06) + windX * (0.45 + depth * 0.18);
       // Samme akse som regnet: pluss tid er nedover i kortet.
-      g.y += time * (0.05 + depth * 0.028) * (0.85 + amount * 0.35) * (1.0 + windBoost * 0.35);
+      g.y += time * (0.045 + depth * 0.022) * (0.8 + amount * 0.35) * (1.0 + windBoost * 0.35);
       vec2 id = floor(g);
       vec2 f = fract(g) - 0.5;
-      float h1 = hash(id + vec2(depth * 3.1, 1.4));
-      float h2 = hash(id + vec2(8.2, depth * 5.6));
-      f += vec2((h2 - 0.5) * 0.48, (h1 - 0.5) * 0.48);
-      float show = step(mix(0.62, 0.08, clamp(amount, 0.0, 1.0)), h1);
-      float rad = mix(0.028, 0.07, h2);
-      float flake = smoothstep(rad, rad * 0.22, length(f));
-      float alpha = mix(0.42, 0.92, h2) * mix(0.62, 1.0, depth * 0.22);
-      acc = max(acc, flake * show * alpha * live);
+      float n1 = hash(id + vec2(2.3 + depth * 4.1, 1.7));
+      float n2 = hash(id + vec2(6.5, 3.3 + depth * 5.2));
+      f += vec2((n2 - 0.5) * 0.72, (n1 - 0.5) * 0.46);
+      // Mengden tynner bare de svakeste. Et snøsymbol beholder nesten hele budsjettet.
+      float keep = step(mix(0.12, 0.0, clamp(amount, 0.0, 1.0)), n1);
+      float radPx = mix(4.2, 7.0, n2) * mix(1.0, 1.2, depth) * px;
+      float cellPx = cell * max(uRes.y, 1.0);
+      radPx = min(radPx, cellPx * 0.34);
+      float dist = length(f * cellPx);
+      float flake = 1.0 - smoothstep(radPx * 0.2, radPx, dist);
+      float alpha = mix(0.82, 1.0, n2);
+      acc = max(acc, flake * keep * alpha);
     }
     return acc;
   }
@@ -164,14 +172,18 @@ const FRAGMENT = `
     return -(min(max(q.x, q.y), 0.0) + length(max(q, 0.0)) - r.x);
   }
 
+  // Myk rimkant langs kurven, 12 px. Lavfrekvent bue, ikke kornete støy.
   float frostRim(vec2 uv, float strength, float rimPx, float edgeDist) {
     float d = max(edgeDist, 0.0);
-    float band = 1.0 - smoothstep(rimPx * 0.2, rimPx, d);
-    float n = noise(vec2(uv.x * 42.0, uv.y * 30.0));
-    float n2 = noise(vec2(uv.x * 88.0 + n, uv.y * 64.0));
-    float grain = smoothstep(0.42, 0.86, n * 0.58 + n2 * 0.42);
-    float feather = smoothstep(rimPx, rimPx * 0.12, d);
-    return band * feather * (0.28 + 0.72 * grain) * strength;
+    float width = max(rimPx, 1.0);
+    float t = clamp(d / width, 0.0, 1.0);
+    float feather = t * t * (3.0 - 2.0 * t);
+    float band = 1.0 - feather;
+    float along = gl_FragCoord.x * 0.028 + gl_FragCoord.y * 0.024 + uv.x * 0.6;
+    float lobe = 0.86 + 0.14 * sin(along) * sin(gl_FragCoord.x * 0.02 + 1.7);
+    float corner = exp(-(d * d) / (width * width));
+    float rim = band * lobe * (0.75 + 0.25 * corner);
+    return clamp(rim, 0.0, 1.0) * strength;
   }
 
   float moonRing(vec2 p, vec2 c, float r) {
@@ -355,13 +367,15 @@ const FRAGMENT = `
     }
     if (snowW > 0.0) {
       float s = snow(uv, time, amount, windX, windBoost, max(uFlakes, 1.0)) * snowW;
-      col = mix(col, vec3(0.96, 0.97, 1.0), clamp(s, 0.0, 0.9));
+      // Natt: lyse flak. Dag: kjøligere, så de synes på lys himmel.
+      vec3 flakeCol = mix(vec3(0.96, 0.97, 1.0), vec3(0.46, 0.56, 0.74), dayW * 0.72);
+      col = mix(col, flakeCol, clamp(s, 0.0, 0.94));
     }
 
     if (uFrost > 0.001) {
       float fr = frostRim(uv, uFrost, max(uRim, 1.0), edgeDist);
-      vec3 ice = mix(vec3(0.72, 0.82, 0.96), vec3(0.95, 0.97, 1.0), nightW);
-      col = mix(col, ice, clamp(fr * 0.92, 0.0, 0.7));
+      vec3 ice = mix(vec3(0.80, 0.88, 0.97), vec3(0.92, 0.95, 1.0), nightW);
+      col = mix(col, ice, clamp(fr * 0.5, 0.0, 0.38));
     }
 
     if (uFog > 0.5) {
@@ -851,6 +865,7 @@ function paint(rec, now) {
     uFlakes: budget.flakes,
     uRim: FROST_RIM_PX * dpr,
     uRadius: [radii.tr * scale, radii.br * scale, radii.tl * scale, radii.bl * scale],
+    uDpr: dpr,
   });
   if (query) {
     gpuGl.endQuery(gpuExt.TIME_ELAPSED_EXT);
@@ -1250,10 +1265,18 @@ function showFallback(rec) {
   setMode(rec, "off");
 }
 
+function repaintNow(rec) {
+  rec.dirty = true;
+  const rect = rec.link?.getBoundingClientRect?.();
+  if (rect && rect.width >= 8 && rect.height >= 8 && paint(rec, performance.now())) {
+    rec.dirty = false;
+  }
+  kick();
+}
+
 async function enableWebgl(rec) {
   if (rec.mode === "webgl" && rec.canvas?.isConnected) {
-    rec.dirty = true;
-    kick();
+    repaintNow(rec);
     return;
   }
   if (rec.enabling) return;
@@ -1411,7 +1434,8 @@ class WimWeatherCard extends HTMLElement {
     }
     if (!this._alive || token !== this._token || !records.has(this)) return;
     if (result.payload) {
-      rec.model = resolveWeather(result.payload);
+      const receivedAt = Date.now();
+      rec.model = resolveWeather(result.payload, receivedAt, { receivedAt });
       rec.sourceUrl = requestUrl;
       applyDom(rec);
       syncGraphics(rec);

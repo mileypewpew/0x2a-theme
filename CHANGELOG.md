@@ -15,7 +15,10 @@ og prosjektet følger [semver](https://semver.org/lang/nb/).
 
 ### Fikset
 
-- Frost, snø og kantlys på værkortet følger kortets avrundede hjørner. Randen regnes mot en avrundet rektangel, og lerretet klippes med samme radius.
+- Snøflak vises for snø- og sluddsymboler, også byger og suffiksene `_day`, `_night` og `_polartwilight`, og når det allerede faller nedbør under 0 °C. Flakene er myke og fordelt over kortet, 48 på brede kort og 16 under 480 px. Etter stedsbytte eller posisjon tegnes scenen på nytt med det nye været.
+- Frostranden er en myk rimkant på 12 px, uten kornete pikselstøy. Teksten ligger fortsatt innenfor kanten. Det gjelder lys og mørk himmel, og CSS-kanten når shaderen ikke kjører. Randen følger kortets avrundede hjørner.
+- Bunnen etter et værkall sier «Hentet» og klokken da kortet tok svaret i bruk. `updated` er modellkjøringen og kan være lik for flere steder. Er den eldre enn 90 minutter, står også «varsel» med den tiden.
+- Frost, snø og kantlys på værkortet klippes til kortets radius. Lerretet får samme radius og `clip-path`.
 
 ## [0.1.0] - 2026-12-03
 
