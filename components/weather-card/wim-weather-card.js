@@ -59,6 +59,7 @@ const FRAGMENT = `
   uniform float uFrost;
   uniform float uFlakes;
   uniform float uRim;
+  uniform vec4 uRadius;
 
   float hash(vec2 p) {
     vec3 p3 = fract(vec3(p.xyx) * 0.1031);
@@ -149,9 +150,22 @@ const FRAGMENT = `
     return acc;
   }
 
-  float frostRim(vec2 uv, float strength, float rimPx) {
-    vec2 edge = min(gl_FragCoord.xy, uRes - gl_FragCoord.xy);
-    float d = min(edge.x, edge.y);
+  // Positiv inne i avrundet rektangel, 0 på kanten, negativ utenfor.
+  // uRadius er CSS-radius ganger bufferens pikselforhold, y opp:
+  // x øvre høyre, y nedre høyre, z øvre venstre, w nedre venstre.
+  float sdRoundRect(vec2 px, vec2 res, vec4 radius) {
+    vec2 halfSize = max(res, vec2(1.0)) * 0.5;
+    vec2 p = px - halfSize;
+    float limit = min(halfSize.x, halfSize.y);
+    vec4 r = clamp(radius, vec4(0.0), vec4(limit));
+    r.xy = (p.x > 0.0) ? r.xy : r.zw;
+    r.x = (p.y > 0.0) ? r.x : r.y;
+    vec2 q = abs(p) - halfSize + r.x;
+    return -(min(max(q.x, q.y), 0.0) + length(max(q, 0.0)) - r.x);
+  }
+
+  float frostRim(vec2 uv, float strength, float rimPx, float edgeDist) {
+    float d = max(edgeDist, 0.0);
     float band = 1.0 - smoothstep(rimPx * 0.2, rimPx, d);
     float n = noise(vec2(uv.x * 42.0, uv.y * 30.0));
     float n2 = noise(vec2(uv.x * 88.0 + n, uv.y * 64.0));
@@ -175,6 +189,7 @@ const FRAGMENT = `
   }
 
   void main() {
+    float edgeDist = sdRoundRect(gl_FragCoord.xy, uRes, uRadius);
     vec2 uv = gl_FragCoord.xy / max(uRes, vec2(1.0));
     float aspect = uRes.x / max(uRes.y, 1.0);
     vec2 p = vec2(uv.x * aspect, uv.y);
@@ -344,7 +359,7 @@ const FRAGMENT = `
     }
 
     if (uFrost > 0.001) {
-      float fr = frostRim(uv, uFrost, max(uRim, 1.0));
+      float fr = frostRim(uv, uFrost, max(uRim, 1.0), edgeDist);
       vec3 ice = mix(vec3(0.72, 0.82, 0.96), vec3(0.95, 0.97, 1.0), nightW);
       col = mix(col, ice, clamp(fr * 0.92, 0.0, 0.7));
     }
@@ -380,7 +395,8 @@ const FRAGMENT = `
       col += vec3(0.98, 0.95, 0.72) * bolt * flash;
     }
 
-    gl_FragColor = vec4(clamp(col, 0.0, 1.0), 1.0);
+    float shape = smoothstep(-0.5, 0.5, edgeDist);
+    gl_FragColor = vec4(clamp(col, 0.0, 1.0), shape);
   }
 `;
 
@@ -744,6 +760,40 @@ function pollGpu() {
   gpuPending.push(...left);
 }
 
+function pxLength(value) {
+  const n = Number.parseFloat(value);
+  return Number.isFinite(n) && n > 0 ? n : 0;
+}
+
+/** Brukt CSS-radius. Rekkefølgen er øvre venstre, øvre høyre, nedre høyre, nedre venstre. */
+function cornerRadii(el) {
+  const style = getComputedStyle(el);
+  return {
+    tl: pxLength(style.borderTopLeftRadius),
+    tr: pxLength(style.borderTopRightRadius),
+    br: pxLength(style.borderBottomRightRadius),
+    bl: pxLength(style.borderBottomLeftRadius),
+  };
+}
+
+function applyCardClip(link) {
+  const radii = cornerRadii(link);
+  const value = `${radii.tl}px ${radii.tr}px ${radii.br}px ${radii.bl}px`;
+  link.style.setProperty("--wim-card-radius", value);
+  const scene = link.querySelector(":scope > .wim-scene");
+  if (scene) {
+    scene.style.overflow = "hidden";
+    scene.style.borderRadius = value;
+    scene.style.clipPath = `inset(0 round ${value})`;
+    const canvas = scene.querySelector("canvas");
+    if (canvas) {
+      canvas.style.borderRadius = value;
+      canvas.style.clipPath = `inset(0 round ${value})`;
+    }
+  }
+  return radii;
+}
+
 function paint(rec, now) {
   if (!renderer || rec.mode !== "webgl" || !rec.canvas || !rec.model) return false;
   const rect = rec.link.getBoundingClientRect();
@@ -762,6 +812,9 @@ function paint(rec, now) {
   }
   const view = rec.model.scene;
   const sun = rec.model.sun;
+  const radii = applyCardClip(rec.link);
+  // Bufferen er devicePixelRatio, kvantisert til 4 px. Radien følger den.
+  const scale = rect.width > 0 ? w / rect.width : dpr;
   debug.sun = Boolean(sun);
   let query = null;
   if (gpuExt && gpuGl) {
@@ -797,6 +850,7 @@ function paint(rec, now) {
     uFrost: frostAmount(rec.model.temp),
     uFlakes: budget.flakes,
     uRim: FROST_RIM_PX * dpr,
+    uRadius: [radii.tr * scale, radii.br * scale, radii.tl * scale, radii.bl * scale],
   });
   if (query) {
     gpuGl.endQuery(gpuExt.TIME_ELAPSED_EXT);
@@ -807,7 +861,9 @@ function paint(rec, now) {
     rec.canvas.width = w;
     rec.canvas.height = h;
   }
+  rec.ctx.globalCompositeOperation = "copy";
   rec.ctx.drawImage(renderer.canvas, 0, 0, w, h);
+  rec.ctx.globalCompositeOperation = "source-over";
   if (rec.el.dataset.painted !== "1") {
     rec.el.dataset.painted = "1";
     debug.painted += 1;
@@ -1172,6 +1228,7 @@ function ensureScene(link) {
     link.prepend(scene);
   }
   if (!scene.querySelector(".wim-svg")) scene.insertAdjacentHTML("afterbegin", SCENE_SVG);
+  applyCardClip(link);
   return scene;
 }
 
@@ -1216,8 +1273,9 @@ async function enableWebgl(rec) {
     const canvas = document.createElement("canvas");
     canvas.setAttribute("aria-hidden", "true");
     scene.append(canvas);
+    applyCardClip(rec.link);
     rec.canvas = canvas;
-    rec.ctx = canvas.getContext("2d", { alpha: false });
+    rec.ctx = canvas.getContext("2d", { alpha: true });
     rec.mode = "webgl";
     rec.el.dataset.scene = "webgl";
     rec.link.classList.add("is-webgl");

@@ -13,6 +13,10 @@ og prosjektet følger [semver](https://semver.org/lang/nb/).
 
 - Stedvelgeren på værkortet bruker et tydeligere tannhjul, med korte tenner, tykk ring og tre eiker, så knappen ikke ligner et snøfnugg.
 
+### Fikset
+
+- Frost, snø og kantlys på værkortet følger kortets avrundede hjørner. Randen regnes mot en avrundet rektangel, og lerretet klippes med samme radius.
+
 ## [0.1.0] - 2026-12-03
 
 ### Lagt til
