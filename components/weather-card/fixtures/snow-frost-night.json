@@ -1,0 +1,23 @@
+{
+  "contract": "1.2",
+  "temp": -4.2,
+  "symbol_code": "snow",
+  "updated": "2026-12-09T12:00:00Z",
+  "is_night": true,
+  "sun_azimuth": 20,
+  "sun_elevation": -24,
+  "wind": { "speed": 3, "gust": 5, "from": 200 },
+  "precipitation": { "amount": 1.6, "interval_hours": 1, "kind": "snow" },
+  "humidity": 82,
+  "pressure": 1009,
+  "moon": {
+    "phase": 90,
+    "illumination": 0.5,
+    "phase_key": "first_quarter",
+    "age_days": 7.4,
+    "azimuth": 200,
+    "elevation": 28,
+    "limb": -135.8,
+    "north": 12
+  }
+}

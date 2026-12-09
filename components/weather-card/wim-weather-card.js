@@ -2,15 +2,18 @@
  * <wim-weather-card>
  * Tekst og data ligger i lys DOM. Uten JS er kortet en vanlig lenke.
  * WebGL1-kvadet lastes bare når WebGL finnes og bevegelse er tillatt.
- * Ellers brukes SVG-en i samme kort. Én delt renderer. Kort utenfor
- * skjermen og skjult fane tegnes ikke. disconnectedCallback rydder opp.
+ * Ellers brukes SVG-en i samme kort, med faste snøflak og CSS-frost.
+ * Én delt renderer. Kort utenfor skjermen og skjult fane tegnes ikke.
+ * disconnectedCallback rydder opp.
  */
 
-import { createFpsGate, observeFrame, pauseFpsSampling, resumeFpsSampling } from "./fps-gate.js";
+import { animationPaused, createFpsGate, effectBudget, observeFrame, pauseFpsSampling, resumeFpsSampling } from "./fps-gate.js";
 import { createQuadRenderer } from "./gl-quad.js";
 import {
+  FROST_RIM_PX,
   domSurface,
   formatDebugOverlay,
+  frostAmount,
   moonDiscMarkup,
   moonPlacement,
   moonUp,
@@ -18,6 +21,7 @@ import {
   payloadFromFields,
   resolveWeather,
   skyDisc,
+  snowActive,
 } from "./weather-data.js";
 import {
   mountPlaceControls,
@@ -51,6 +55,10 @@ const FRAGMENT = `
   uniform float uMoonIllum;
   uniform float uMoonLimb;
   uniform float uMoonNorth;
+  uniform float uSnow;
+  uniform float uFrost;
+  uniform float uFlakes;
+  uniform float uRim;
 
   float hash(vec2 p) {
     vec3 p3 = fract(vec3(p.xyx) * 0.1031);
@@ -112,27 +120,44 @@ const FRAGMENT = `
     return clamp(max(near, max(mid * 0.85, far * 0.55)), 0.0, 1.0);
   }
 
-  float snow(vec2 uv, float time, float amount, float windX, float windBoost) {
+  float snow(vec2 uv, float time, float amount, float windX, float windBoost, float budget) {
     float acc = 0.0;
+    float layers = 2.0 + step(24.0, budget);
+    float aspect = uRes.x / max(uRes.y, 1.0);
+    vec2 suv = vec2(uv.x * aspect, uv.y);
     for (int layer = 0; layer < 3; layer++) {
       float depth = float(layer);
-      float scale = 8.0 + depth * 6.5;
-      vec2 g = uv * vec2(scale, scale * 0.72);
-      g.x += sin(uv.y * 6.0 + time * (0.22 + depth * 0.08) + depth) * 0.22;
-      g.x += windX * (0.35 + depth * 0.12);
+      float live = step(depth + 0.5, layers);
+      float per = max(budget, 1.0) / layers;
+      float cell = sqrt(aspect / per);
+      vec2 g = suv / max(cell, 0.02);
+      float sway = sin(time * (0.28 + depth * 0.06) + g.y * 0.65 + depth * 1.9);
+      g.x += sway * (0.16 + depth * 0.05) + windX * (0.42 + depth * 0.16);
       // Samme akse som regnet: pluss tid er nedover i kortet.
-      g.y += time * (0.07 + depth * 0.045) * (1.0 + amount) * (1.0 + windBoost * 0.45);
+      g.y += time * (0.05 + depth * 0.028) * (0.85 + amount * 0.35) * (1.0 + windBoost * 0.35);
       vec2 id = floor(g);
       vec2 f = fract(g) - 0.5;
-      float h = hash(id + vec2(depth * 1.7, 2.3));
-      float h2 = hash(id + vec2(6.1, 3.7 + depth));
-      f += vec2((h2 - 0.5) * 0.62, (h - 0.5) * 0.62);
-      float show = step(mix(0.84, 0.42, amount), h);
-      float rad = mix(0.07, 0.22, h2);
-      float flake = smoothstep(rad, rad * 0.28, length(f));
-      acc = max(acc, flake * show * mix(0.4, 1.0, h2));
+      float h1 = hash(id + vec2(depth * 3.1, 1.4));
+      float h2 = hash(id + vec2(8.2, depth * 5.6));
+      f += vec2((h2 - 0.5) * 0.48, (h1 - 0.5) * 0.48);
+      float show = step(mix(0.62, 0.08, clamp(amount, 0.0, 1.0)), h1);
+      float rad = mix(0.028, 0.07, h2);
+      float flake = smoothstep(rad, rad * 0.22, length(f));
+      float alpha = mix(0.42, 0.92, h2) * mix(0.62, 1.0, depth * 0.22);
+      acc = max(acc, flake * show * alpha * live);
     }
     return acc;
+  }
+
+  float frostRim(vec2 uv, float strength, float rimPx) {
+    vec2 edge = min(gl_FragCoord.xy, uRes - gl_FragCoord.xy);
+    float d = min(edge.x, edge.y);
+    float band = 1.0 - smoothstep(rimPx * 0.2, rimPx, d);
+    float n = noise(vec2(uv.x * 42.0, uv.y * 30.0));
+    float n2 = noise(vec2(uv.x * 88.0 + n, uv.y * 64.0));
+    float grain = smoothstep(0.42, 0.86, n * 0.58 + n2 * 0.42);
+    float feather = smoothstep(rimPx, rimPx * 0.12, d);
+    return band * feather * (0.28 + 0.72 * grain) * strength;
   }
 
   float moonRing(vec2 p, vec2 c, float r) {
@@ -300,6 +325,7 @@ const FRAGMENT = `
       rainW = 0.65;
       snowW = 0.7;
     }
+    if (uSnow > 0.5) snowW = max(snowW, 0.75);
     float amount = clamp(max(uLevel, 0.35), 0.0, 1.0);
     if (uMm >= 0.0 && (rainW > 0.0 || snowW > 0.0)) {
       float fromMm = clamp(uMm / 6.0, 0.12, 1.0);
@@ -313,8 +339,14 @@ const FRAGMENT = `
       col = mix(col, dropCol, clamp(r * 0.88, 0.0, 1.0));
     }
     if (snowW > 0.0) {
-      float s = snow(uv, time, amount, windX, windBoost) * snowW;
-      col = mix(col, vec3(1.0), s);
+      float s = snow(uv, time, amount, windX, windBoost, max(uFlakes, 1.0)) * snowW;
+      col = mix(col, vec3(0.96, 0.97, 1.0), clamp(s, 0.0, 0.9));
+    }
+
+    if (uFrost > 0.001) {
+      float fr = frostRim(uv, uFrost, max(uRim, 1.0));
+      vec3 ice = mix(vec3(0.72, 0.82, 0.96), vec3(0.95, 0.97, 1.0), nightW);
+      col = mix(col, ice, clamp(fr * 0.92, 0.0, 0.7));
     }
 
     if (uFog > 0.5) {
@@ -436,26 +468,26 @@ const SCENE_SVG = `<svg class="wim-svg" viewBox="0 0 320 200" preserveAspectRati
   </g>
   <g class="precip-snow">
     <g class="flakes-light">
-      <circle class="flake" cx="36" cy="28" r="3.2"></circle>
-      <circle class="flake" cx="90" cy="52" r="2.4"></circle>
-      <circle class="flake" cx="150" cy="22" r="2.8"></circle>
-      <circle class="flake" cx="210" cy="46" r="3.4"></circle>
-      <circle class="flake" cx="270" cy="24" r="2.2"></circle>
+      <circle class="flake" cx="214" cy="86" r="1.7"></circle>
+      <circle class="flake" cx="258" cy="112" r="1.3"></circle>
+      <circle class="flake" cx="188" cy="128" r="1.5"></circle>
+      <circle class="flake" cx="292" cy="96" r="1.8"></circle>
+      <circle class="flake" cx="236" cy="142" r="1.2"></circle>
     </g>
     <g class="flakes-mod">
-      <circle class="flake" cx="54" cy="40" r="2.6"></circle>
-      <circle class="flake" cx="120" cy="16" r="3"></circle>
-      <circle class="flake" cx="180" cy="58" r="2.2"></circle>
-      <circle class="flake" cx="240" cy="18" r="2.8"></circle>
-      <circle class="flake" cx="300" cy="44" r="2.4"></circle>
+      <circle class="flake" cx="204" cy="104" r="1.4"></circle>
+      <circle class="flake" cx="276" cy="128" r="1.6"></circle>
+      <circle class="flake" cx="168" cy="92" r="1.2"></circle>
+      <circle class="flake" cx="308" cy="118" r="1.5"></circle>
+      <circle class="flake" cx="246" cy="78" r="1.3"></circle>
     </g>
     <g class="flakes-heavy">
-      <circle class="flake" cx="24" cy="16" r="2.2"></circle>
-      <circle class="flake" cx="70" cy="64" r="3"></circle>
-      <circle class="flake" cx="130" cy="36" r="2.5"></circle>
-      <circle class="flake" cx="190" cy="12" r="2.8"></circle>
-      <circle class="flake" cx="250" cy="60" r="2.2"></circle>
-      <circle class="flake" cx="300" cy="30" r="3.2"></circle>
+      <circle class="flake" cx="196" cy="118" r="1.2"></circle>
+      <circle class="flake" cx="268" cy="86" r="1.6"></circle>
+      <circle class="flake" cx="228" cy="152" r="1.3"></circle>
+      <circle class="flake" cx="300" cy="136" r="1.5"></circle>
+      <circle class="flake" cx="176" cy="146" r="1.2"></circle>
+      <circle class="flake" cx="252" cy="98" r="1.7"></circle>
     </g>
   </g>
 </svg>`;
@@ -674,7 +706,7 @@ function stopLoop() {
 }
 
 function kick() {
-  if (raf || document.hidden) return;
+  if (raf || animationPaused(document.hidden, true)) return;
   for (const rec of records.values()) {
     if (rec.mode === "webgl" && (rec.visible || rec.dirty)) {
       raf = requestAnimationFrame(loop);
@@ -715,8 +747,10 @@ function pollGpu() {
 function paint(rec, now) {
   if (!renderer || rec.mode !== "webgl" || !rec.canvas || !rec.model) return false;
   const rect = rec.link.getBoundingClientRect();
-  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  const budget = effectBudget(rect.width, window.devicePixelRatio || 1);
+  const dpr = budget.dpr;
   debug.dpr = dpr;
+  debug.flakes = budget.flakes;
   const w = Math.max(0, Math.round(rect.width * dpr / 4) * 4);
   const h = Math.max(0, Math.round(rect.height * dpr / 4) * 4);
   if (w < 8 || h < 8) return false;
@@ -759,6 +793,10 @@ function paint(rec, now) {
     uMoonIllum: rec.model.moon ? rec.model.moon.illumination : 0,
     uMoonLimb: rec.model.moon ? rec.model.moon.limb : -90,
     uMoonNorth: rec.model.moon ? rec.model.moon.north : 0,
+    uSnow: snowActive(view, rec.model.temp, rec.model.precipitation) ? 1 : 0,
+    uFrost: frostAmount(rec.model.temp),
+    uFlakes: budget.flakes,
+    uRim: FROST_RIM_PX * dpr,
   });
   if (query) {
     gpuGl.endQuery(gpuExt.TIME_ELAPSED_EXT);
@@ -816,7 +854,7 @@ function loop(now) {
   pollGpu();
   syncCounts();
   if (debugCards > 0) paintDebug();
-  if (visible > 0 && !hidden) raf = requestAnimationFrame(loop);
+  if (!animationPaused(hidden, visible > 0)) raf = requestAnimationFrame(loop);
   else lastNow = 0;
 }
 
@@ -825,7 +863,17 @@ function onVisibility() {
     stopLoop();
     pauseFpsSampling(fpsGate);
     lastNow = 0;
-  } else kick();
+    return;
+  }
+  if (io) {
+    for (const rec of records.values()) {
+      if (rec.mode !== "webgl") continue;
+      io.unobserve(rec.el);
+      io.observe(rec.el);
+      rec.dirty = true;
+    }
+  }
+  kick();
 }
 
 function bindVisibility() {
@@ -884,6 +932,7 @@ function ensureRenderer() {
 function ensureIo() {
   if (io) return io;
   io = new IntersectionObserver((entries) => {
+    if (document.hidden) return;
     for (const entry of entries) {
       const rec = records.get(entry.target);
       if (!rec) continue;
@@ -1075,6 +1124,7 @@ function applyDom(rec) {
   link.dataset.level = surface.data.level;
   link.dataset.fog = surface.data.fog;
   link.dataset.thunder = surface.data.thunder;
+  link.dataset.frost = surface.data.frost;
   link.dataset.status = surface.data.status;
   link.style.setProperty("--temp-hue", surface.css["--temp-hue"]);
   link.style.setProperty("--temp-mix", surface.css["--temp-mix"]);

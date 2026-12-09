@@ -47,9 +47,10 @@ wim-weather-card:has(.wim-card[data-period="night"]) {
   --cloud-fill: #fbfafe;
   --cloud-edge: rgb(72 68 130 / 0.28);
   --drop: #3a4a88;
-  --flake: #ffffff;
+  --flake: #6678a8;
   --fog-fill: rgb(236 238 248 / 0.75);
   --bolt: #f6e27a;
+  --wim-rim: 12px;
   --scene-bg:
     linear-gradient(
       165deg,
@@ -69,6 +70,7 @@ wim-weather-card:has(.wim-card[data-period="night"]) {
   --cloud-fill: #4a4668;
   --cloud-edge: rgb(20 16 40 / 0.28);
   --drop: #c5d0ff;
+  --flake: #f4f7ff;
   --fog-fill: rgb(200 200 230 / 0.38);
   --scene-bg:
     linear-gradient(
@@ -85,6 +87,7 @@ wim-weather-card:has(.wim-card[data-period="night"]) {
   --cloud-fill: #3a3f5c;
   --cloud-edge: rgb(8 10 24 / 0.35);
   --drop: #b9c6ff;
+  --flake: #f4f7ff;
   --fog-fill: rgb(180 190 220 / 0.32);
   --scene-bg:
     linear-gradient(
@@ -119,6 +122,37 @@ wim-weather-card:has(.wim-card[data-period="night"]) {
     color-mix(in srgb, var(--scene-scrim) 90%, transparent) 58%,
     transparent 86%
   );
+}
+
+/* Rimen er smalere enn 20 px padding, så teksten blir liggende på scrimen. */
+.card.wim-card[data-frost="true"]::before {
+  -webkit-mask-image:
+    linear-gradient(to right, transparent 0, #000 var(--wim-rim), #000 calc(100% - var(--wim-rim)), transparent 100%),
+    linear-gradient(to bottom, transparent 0, #000 var(--wim-rim), #000 calc(100% - var(--wim-rim)), transparent 100%);
+  -webkit-mask-composite: source-in;
+  mask-image:
+    linear-gradient(to right, transparent 0, #000 var(--wim-rim), #000 calc(100% - var(--wim-rim)), transparent 100%),
+    linear-gradient(to bottom, transparent 0, #000 var(--wim-rim), #000 calc(100% - var(--wim-rim)), transparent 100%);
+  mask-composite: intersect;
+}
+
+.card.wim-card[data-frost="true"]::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  pointer-events: none;
+  border-radius: inherit;
+  background:
+    linear-gradient(to bottom, rgb(236 244 255 / 0.95), rgb(236 244 255 / 0) var(--wim-rim)),
+    linear-gradient(to top, rgb(132 162 214 / 0.62), rgb(132 162 214 / 0) var(--wim-rim)),
+    linear-gradient(to right, rgb(226 236 255 / 0.8), rgb(226 236 255 / 0) var(--wim-rim)),
+    linear-gradient(to left, rgb(118 150 208 / 0.7), rgb(118 150 208 / 0) calc(var(--wim-rim) + 4px));
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.78);
+}
+
+wim-weather-card[data-painted="1"][data-scene="webgl"] .card.wim-card[data-frost="true"]::after {
+  opacity: 0;
 }
 
 .wim-scene {
@@ -473,6 +507,12 @@ wim-weather-card[data-static="1"] .wim-svg .drop,
 wim-weather-card[data-static="1"] .wim-svg .flake,
 wim-weather-card[data-static="1"] .wim-svg .bolt {
   animation: none;
+}
+
+@media (max-width: 479px) {
+  .wim-svg .flakes-heavy {
+    display: none;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
