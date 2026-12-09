@@ -11,7 +11,7 @@ og prosjektet følger [semver](https://semver.org/lang/nb/).
 
 ### Endret
 
-- Stedvelgeren på værkortet bruker en kartnål i stedet for et tannhjul, så knappen ikke ligner et snøfnugg på mørk bakgrunn.
+- Stedvelgeren på værkortet bruker et tydeligere tannhjul, med korte tenner, tykk ring og tre eiker, så knappen ikke ligner et snøfnugg.
 
 ## [0.1.0] - 2026-12-03
 
