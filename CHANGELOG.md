@@ -3,6 +3,12 @@
 Formatet følger [Keep a Changelog](https://keepachangelog.com/nb/1.1.0/),
 og prosjektet følger [semver](https://semver.org/lang/nb/).
 
+## [Unreleased]
+
+### Endret
+
+- Stedvelgeren på værkortet bruker en kartnål i stedet for et tannhjul, så knappen ikke ligner et snøfnugg på mørk bakgrunn.
+
 ## [0.1.0] - 2026-12-03
 
 ### Lagt til

@@ -89,7 +89,7 @@ Prototypen bruker lokale fixtures. Attributten `src` kan peke på en URL med sam
 - `source`, inkludert `source.location`, kopieres ikke. Det vises ikke, logges ikke, og skrives ikke til DOM eller attributter. Krediteringen «Data fra MET Norway / Yr» følger fortsatt vertsnavnet `wim.fm`, ikke feltet `source.attribution`.
 - Kontrakt 1.2, valgfritt `moon`. Uten objektet, eller når ett felt er feil, ser kortet ut som før: nattsigden fra `skyDisc`. `phase` er 0–360 (0 nymåne, 90 første kvarter, 180 full, 270 siste kvarter). `illumination` er 0–1 og er den belyste andelen. `phase_key` er en kort kode, for eksempel `new`, `waxing_crescent`, `first_quarter`, `waxing_gibbous`, `full`, `waning_gibbous`, `last_quarter`, `waning_crescent`. `age_days` er 0–31. `azimuth` er 0–360 og `elevation` er −90–90, samme plassering som sola. `limb` er posisjonsvinkelen til den lyse randen, grader mot klokka fra rett opp: 0 er opp, positiv er mot venstre, negativ er mot høyre. `north` er månens nordpol, samme nullpunkt, og roterer overflaten. Begge er −360–360. Skiven tegnes bare når `elevation` er minst 0. Urotert er høyre side lys og teksturens nord peker opp. Skjermvinkelen med klokka er `-(limb + 90)` for randen og `-north` for overflaten. SVG `rotate` er med klokka fordi y peker ned. Shaderen, med y opp, roterer prøvepunktet den andre veien. `moon: null` er det samme som utelatt. Tynn sigd får et svakt jordskinn. Overflaten er prosedyrisk: støy i shaderen, ellipser og ringer i SVG. Ingen bildefil, og ikke `assets/moon.png`.
 - SVG-reserven roterer nedbørsgruppen med `--wim-lean` (maks 18°). Skyene i SVG driver ikke med vinden. Uten vind er rotasjonen 0.
-- Stedvelgeren er tannhjulet i hjørnet. Det er synlig ved hover og fokus. Uten hover, altså berøring, er det alltid synlig men svakt. `no-location-picker` tegner verken knapp eller panel. Valget lagres i `localStorage` under nøkkelen `wim-weather-place.v1` som `{"v":1,"lat":60.12,"lon":10,"name":"Examplefjell"}`. Bredde og lengde rundes til to desimaler før lagring og før spørringen. Rå GPS forlater ikke nettleseren. Værkallet får bare `?lat=&lon=`, aldri `?name=`. Navnet vises på kortet. Søket går til `/api/geocode` først når leseren sender skjemaet, med inntil åtte treff og all tekst i `attribution`. 400, 429, 503 og nettverksfeil får en kort melding. «Tilbakestill» sletter valget og henter `src` uten koordinater.
+- Stedvelgeren er kartnålen i hjørnet. Det er synlig ved hover og fokus. Uten hover, altså berøring, er det alltid synlig men svakt. `no-location-picker` tegner verken knapp eller panel. Valget lagres i `localStorage` under nøkkelen `wim-weather-place.v1` som `{"v":1,"lat":60.12,"lon":10,"name":"Examplefjell"}`. Bredde og lengde rundes til to desimaler før lagring og før spørringen. Rå GPS forlater ikke nettleseren. Værkallet får bare `?lat=&lon=`, aldri `?name=`. Navnet vises på kortet. Søket går til `/api/geocode` først når leseren sender skjemaet, med inntil åtte treff og all tekst i `attribution`. 400, 429, 503 og nettverksfeil får en kort melding. «Tilbakestill» sletter valget og henter `src` uten koordinater.
 
 Ved feil svarer endepunktet 503 med `{"error":"unavailable"}`. Kortet viser da den vanlige kortflaten uten scene: «Værdata er ikke tilgjengelig.»
 
@@ -128,13 +128,13 @@ Gzip under er `gzip -9` (`gzip.compress` nivå 9). Målesiden bruker `Compressio
 | `wim-weather-card.js` | 43 820 byte | 12 371 byte (12,4 kB) |
 | `gl-quad.js` | 5 061 byte | 1 764 byte (1,8 kB) |
 | `weather-data.js` | 22 764 byte | 7 092 byte (7,1 kB) |
-| `weather-place.js` | 14 655 byte | 4 582 byte (4,6 kB) |
+| `weather-place.js` | 14 130 byte | 4 417 byte (4,4 kB) |
 | `fps-gate.js` | 2 029 byte | 837 byte |
 | `wim-weather-card.css` | 12 067 byte | 3 174 byte (3,2 kB) |
-| Kortkode til sammen (js + css, sum av gzip) | 100 396 byte | 29 820 byte (29,8 kB) |
-| Samme filer gzip-et som én blob | | 28 550 byte (28,6 kB) |
+| Kortkode til sammen (js + css, sum av gzip) | 99 871 byte | 29 655 byte (29,7 kB) |
+| Samme filer gzip-et som én blob | | 28 385 byte (28,4 kB) |
 
-Før rå WebGL var Three.js 189 462 byte gzip -9. Etter rå WebGL, før kontrakt 1.1, var kortkoden 16,5 kB summert. Med vind og nedbør er den 20,5 kB. Med månefase er den 24,3 kB. Med stedvelger er den 29,8 kB, 5 500 byte mer enn 24 320 byte. Three.js er fortsatt borte. Overflaten er støy og noen ellipser, ikke et bilde.
+Før rå WebGL var Three.js 189 462 byte gzip -9. Etter rå WebGL, før kontrakt 1.1, var kortkoden 16,5 kB summert. Med vind og nedbør er den 20,5 kB. Med månefase er den 24,3 kB. Med stedvelger er den 29,7 kB, 5 335 byte mer enn 24 320 byte. Three.js er fortsatt borte. Overflaten er støy og noen ellipser, ikke et bilde.
 
 Kjørt headless i denne virtuelle maskinen, Chrome med SwiftShader. **Dette er ikke en vanlig laptop.** Render-strengen skrives ikke ut. Åpne `bench.html` på egen maskin for tall som gjelder den. Tabellen under er den eldre Three.js-kjøringen. `?freeze=2` holder shader-tiden stille, til sammenligning.
 

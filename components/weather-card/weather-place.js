@@ -191,7 +191,7 @@ export function geoMessage(code) {
   return "Posisjon er ikke tilgjengelig.";
 }
 
-const GEAR_SVG = `<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path fill="currentColor" d="M12 8.2a3.8 3.8 0 1 0 0 7.6 3.8 3.8 0 0 0 0-7.6Zm8.4 3.1-1.5-.3a6.7 6.7 0 0 0-.6-1.5l.9-1.2a1 1 0 0 0-.1-1.3l-1.1-1.1a1 1 0 0 0-1.3-.1l-1.2.9a6.7 6.7 0 0 0-1.5-.6l-.3-1.5a1 1 0 0 0-1-.8h-1.5a1 1 0 0 0-1 .8l-.3 1.5a6.7 6.7 0 0 0-1.5.6l-1.2-.9a1 1 0 0 0-1.3.1L3.9 7a1 1 0 0 0-.1 1.3l.9 1.2a6.7 6.7 0 0 0-.6 1.5l-1.5.3a1 1 0 0 0-.8 1v1.5a1 1 0 0 0 .8 1l1.5.3c.1.5.3 1 .6 1.5l-.9 1.2a1 1 0 0 0 .1 1.3l1.1 1.1a1 1 0 0 0 1.3.1l1.2-.9c.5.3 1 .5 1.5.6l.3 1.5a1 1 0 0 0 1 .8h1.5a1 1 0 0 0 1-.8l.3-1.5c.5-.1 1-.3 1.5-.6l1.2.9a1 1 0 0 0 1.3-.1l1.1-1.1a1 1 0 0 0 .1-1.3l-.9-1.2c.3-.5.5-1 .6-1.5l1.5-.3a1 1 0 0 0 .8-1v-1.5a1 1 0 0 0-.8-1Z"/></svg>`;
+const PIN_SVG = `<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M12 22.4 6.16 11.27A6.6 6.6 0 1 1 17.84 11.27L12 22.4ZM12 4.7a3.5 3.5 0 1 0 .01 0Z"/></svg>`;
 
 let placeSeq = 0;
 
@@ -205,7 +205,7 @@ function safeStorage(storage) {
 }
 
 /**
- * Tannhjul og panel. Lager ingenting når kalleren ikke monterer.
+ * Kartnål og panel. Lager ingenting når kalleren ikke monterer.
  * onChange kalles ikke her; lagring varsler subscribePlace.
  */
 export function mountPlaceControls(host, options = {}) {
@@ -220,7 +220,7 @@ export function mountPlaceControls(host, options = {}) {
   gear.setAttribute("aria-label", "Velg sted");
   gear.setAttribute("aria-expanded", "false");
   gear.setAttribute("aria-controls", panelId);
-  gear.innerHTML = GEAR_SVG;
+  gear.innerHTML = PIN_SVG;
 
   const panel = document.createElement("div");
   panel.id = panelId;
