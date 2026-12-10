@@ -55,7 +55,7 @@ test("shader og css klipper scenen til brukt radius", () => {
   const gl = readFileSync(new URL("./gl-quad.js", import.meta.url), "utf8");
   assert.match(card, /float sdRoundRect\(vec2 px, vec2 res, vec4 radius\)/);
   assert.match(card, /uniform vec4 uRadius/);
-  assert.match(card, /frostRim\(uv, uFrost, max\(uRim, 1\.0\), edgeDist\)/);
+  assert.match(card, /frostRim\(uv0, uFrost, max\(uRim, 1\.0\), edgeDist\)/);
   assert.match(card, /float shape = smoothstep\(-0\.5, 0\.5, edgeDist\)/);
   assert.equal(/min\(gl_FragCoord\.xy,\s*uRes\s*-\s*gl_FragCoord\.xy\)/.test(card), false);
   assert.match(card, /inset\(0 round \$\{value\}\)/);
