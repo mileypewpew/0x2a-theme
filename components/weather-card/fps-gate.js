@@ -19,7 +19,9 @@ export const EFFECT_BUDGET = {
   flakesWide: 48,
   flakesNarrow: 16,
   dprWide: 2,
-  dprNarrow: 1,
+  // 1,5× på smale kort. 1× ble skalert opp og gjorde flakene myke.
+  // Etter snø v2, 350×200 CSS og buffer 524×300: SwiftShader 26 ms (38 fps), llvmpipe 5 ms.
+  dprNarrow: 1.5,
   highDpr: 2,
   highDprWidth: 720,
 };

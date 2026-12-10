@@ -62,6 +62,7 @@ const FRAGMENT = `
   uniform vec4 uRadius;
   uniform float uDpr;
   uniform float uGlass;
+  uniform float uShower;
 
   float hash(vec2 p) {
     vec3 p3 = fract(vec3(p.xyx) * 0.1031);
@@ -123,40 +124,110 @@ const FRAGMENT = `
     return clamp(max(near, max(mid * 0.85, far * 0.55)), 0.0, 1.0);
   }
 
-  // Ett rutenett per lag, til sammen omtrent budsjettet i flak. Radien er i
-  // piksler slik at flakene ikke faller under en piksel når kortet er smalt.
-  float snow(vec2 uv, float time, float amount, float windX, float windBoost, float budget) {
-    float acc = 0.0;
-    float count = clamp(budget, 1.0, 64.0);
-    float aspect = uRes.x / max(uRes.y, 1.0);
+  vec2 rot2(vec2 p, float a) {
+    float c = cos(a);
+    float s = sin(a);
+    return vec2(c * p.x - s * p.y, s * p.x + c * p.y);
+  }
+
+  // Seks armer og én gren per arm. Negativ verdi er inne i flaket.
+  float crystalDist(vec2 p, float r, float w) {
+    float plen = length(p);
+    if (plen < 0.001) return -w;
+    float seg = 1.0471976;
+    float a = atan(p.y, p.x);
+    a = mod(a + 0.5 * seg, seg) - 0.5 * seg;
+    vec2 q = plen * vec2(cos(a), abs(sin(a)));
+    float arm = length(q - vec2(clamp(q.x, 0.0, r), 0.0)) - w;
+    vec2 b = q - vec2(0.42 * r, 0.0);
+    vec2 dir = vec2(0.6428, 0.7660);
+    float along = clamp(dot(b, dir), 0.0, 0.32 * r);
+    float branch = length(b - dir * along) - w * 0.85;
+    float core = plen - 0.26 * r;
+    return min(min(arm, branch), core);
+  }
+
+  // Ett flak per rute. Mål med suffikset Css er CSS-piksler og ganges med uDpr.
+  // Kanal x er kjernen, y er den tynne kanten. Begge 0..1.
+  vec2 snowLayer(vec2 frag, float t, float seed, float cellCss, float rMin, float rMax,
+                 float fallCss, float swayCss, float alphaK, float gain, float amt,
+                 float lean, float gustK, float shapes) {
+    vec2 result = vec2(0.0);
     float px = max(uDpr, 1.0);
-    vec2 suv = vec2(uv.x * aspect, uv.y);
-    for (int layer = 0; layer < 2; layer++) {
-      float depth = float(layer);
-      float share = depth < 0.5 ? 0.62 : 0.38;
-      float per = max(count * share, 1.0);
-      float cell = sqrt(aspect / per);
-      vec2 g = suv / max(cell, 0.02);
-      float sway = sin(time * (0.24 + depth * 0.05) + g.y * 0.55 + depth * 1.7);
-      g.x += sway * (0.22 + depth * 0.06) + windX * (0.45 + depth * 0.18);
-      // Samme akse som regnet: pluss tid er nedover i kortet.
-      g.y += time * (0.045 + depth * 0.022) * (0.8 + amount * 0.35) * (1.0 + windBoost * 0.35);
-      vec2 id = floor(g);
-      vec2 f = fract(g) - 0.5;
-      float n1 = hash(id + vec2(2.3 + depth * 4.1, 1.7));
-      float n2 = hash(id + vec2(6.5, 3.3 + depth * 5.2));
-      f += vec2((n2 - 0.5) * 0.72, (n1 - 0.5) * 0.46);
-      // Mengden tynner bare de svakeste. Et snøsymbol beholder nesten hele budsjettet.
-      float keep = step(mix(0.12, 0.0, clamp(amount, 0.0, 1.0)), n1);
-      float radPx = mix(4.2, 7.0, n2) * mix(1.0, 1.2, depth) * px;
-      float cellPx = cell * max(uRes.y, 1.0);
-      radPx = min(radPx, cellPx * 0.34);
-      float dist = length(f * cellPx);
-      float flake = 1.0 - smoothstep(radPx * 0.2, radPx, dist);
-      float alpha = mix(0.82, 1.0, n2);
-      acc = max(acc, flake * keep * alpha);
+    float cell = max(cellCss * px, 1.0);
+    float fall = fallCss * px;
+    float wx = lean * fall;
+    float gustPx = gustK * (sin(t * 0.31 + seed) * 26.0 + sin(t * 0.83 + seed * 2.0) * 8.0);
+    float breezePx = sin(t * 0.17 + seed * 3.0) * 6.0;
+    float drift = (gustPx + breezePx) * px * (fallCss / 26.0);
+    vec2 g = vec2(frag.x - wx * t - drift, frag.y + fall * t) / cell;
+    vec2 id = floor(g);
+    vec2 f = fract(g) - 0.5;
+    vec2 sd = id + vec2(seed * 7.13, seed * 3.71);
+    float h1 = hash(sd);
+    float h5 = hash(sd + vec2(13.3, 8.8));
+    float vis = clamp((amt * gain - h5) / 0.14, 0.0, 1.0);
+    if (vis > 0.0) {
+      float h2 = fract(h1 * 91.7 + h5 * 13.1);
+      float h3 = fract(h5 * 57.3 + h1 * 7.9);
+      float h4 = fract(h1 * 23.3 + h5 * 71.1);
+      float rPx = (rMin + (rMax - rMin) * h2 * h2) * px;
+      float swayPx = swayCss * px * (0.45 + 0.55 * h3);
+      float room = max(0.5 - (rPx * 1.15 + swayPx * 1.4 + 1.0) / cell, 0.02);
+      float w = mix(0.698, 2.094, h4);
+      float ph = h1 * 6.2831853;
+      float sx = sin(t * w + ph) + 0.35 * sin(t * w * 2.3 + ph * 1.7);
+      float sy = 0.18 * sin(t * w * 2.0 + ph * 0.6);
+      vec2 c = vec2((h1 - 0.5) * 2.0 * room, (h3 - 0.5) * 2.0 * room);
+      c += vec2(sx, sy) * (swayPx / cell);
+      vec2 p = (f - c) * cell;
+      float d = length(p);
+      if (d <= rPx + 2.0) {
+        float cov = clamp(rPx + 0.5 - d, 0.0, 1.0);
+        float outer = clamp(rPx + 1.15 - d, 0.0, 1.0);
+        float sm = shapes * smoothstep(3.0, 4.2, rPx);
+        if (sm > 0.0) {
+          float dir = h3 < 0.5 ? -1.0 : 1.0;
+          float ang = ph + dir * mix(0.698, 2.094, h2) * t;
+          float dd = crystalDist(rot2(p, ang), rPx, max(0.11 * rPx, 0.65));
+          cov = mix(cov, clamp(0.55 - dd, 0.0, 1.0), sm);
+          outer = mix(outer, clamp(1.25 - dd, 0.0, 1.0), sm);
+        }
+        float glint = 0.82 + 0.18 * sin(t * w * 1.7 + ph * 2.0);
+        float tiny = clamp(rPx * 2.0, 0.0, 1.0);
+        float a = vis * alphaK * mix(0.72, 1.0, h2) * glint * tiny * tiny;
+        result = vec2(cov, outer) * a;
+      }
     }
-    return acc;
+    return result;
+  }
+
+  // Fire dybdelag, fra fjernt til nært. Krystall bare i nærlaget, og bare når
+  // flaket dekker nok piksler. Kantene er skarpe, uten uskarpe skiver.
+  vec2 snowField(vec2 frag, float t, float amount, float windX, float windBoost, float shower) {
+    float px = max(uDpr, 1.0);
+    float narrow = 1.0 - step(480.0, uRes.x / px);
+    float cellScale = 1.0 + narrow * 0.18;
+    float pulse = 1.0;
+    if (shower > 0.5) {
+      float front = sin(t * 0.21 - frag.x / max(uRes.x, 1.0) * 3.2 + 0.9 * sin(t * 0.07));
+      pulse = 0.58 + 0.42 * front;
+    }
+    float amt = clamp(amount * pulse, 0.0, 1.0);
+    float lean = clamp(windX * 1.6, -1.6, 1.6);
+    float gustK = clamp(uGust / 0.25, 0.0, 1.0);
+    float speedK = (0.9 + 0.3 * amount) * (1.0 + windBoost * 0.2);
+    vec2 acc = vec2(0.0);
+    vec2 l = snowLayer(frag, t, 1.0, 18.0 * cellScale, 0.6, 1.1, 8.0 * speedK, 2.5, 0.60, 1.00, amt, lean, gustK, 0.0);
+    acc = 1.0 - (1.0 - acc) * (1.0 - l);
+    l = snowLayer(frag, t, 2.0, 28.0 * cellScale, 0.9, 1.7, 15.0 * speedK, 4.0, 0.75, 0.95, amt, lean, gustK, 0.0);
+    acc = 1.0 - (1.0 - acc) * (1.0 - l);
+    l = snowLayer(frag, t, 3.0, 40.0 * cellScale, 1.4, 2.8, 26.0 * speedK, 6.0, 0.90, 0.85, amt, lean, gustK, 0.0);
+    acc = 1.0 - (1.0 - acc) * (1.0 - l);
+    l = snowLayer(frag, t, 4.0, 68.0 * cellScale, 2.6, 4.6, 42.0 * speedK, 9.0, 1.00, 0.70, amt, lean, gustK, 1.0);
+    acc = 1.0 - (1.0 - acc) * (1.0 - l);
+    float text = mix(0.4, 1.0, smoothstep(150.0 * px, 280.0 * px, frag.x));
+    return acc * text;
   }
 
   // Positiv inne i avrundet rektangel, 0 på kanten, negativ utenfor.
@@ -405,10 +476,13 @@ const FRAGMENT = `
       col = mix(col, dropCol, clamp(r * 0.88, 0.0, 1.0));
     }
     if (snowW > 0.0) {
-      float s = snow(uv, time, amount, windX, windBoost, max(uFlakes, 1.0)) * snowW;
-      // Natt: lyse flak. Dag: kjøligere, så de synes på lys himmel.
-      vec3 flakeCol = mix(vec3(0.96, 0.97, 1.0), vec3(0.46, 0.56, 0.74), dayW * 0.72);
-      col = mix(col, flakeCol, clamp(s, 0.0, 0.94));
+      // Fasen forskyver scenen opptil 18 CSS-px. Det er større enn flakene og
+      // trekker de små ut til streker langs kanten, så snøen samples på pikselen selv.
+      vec2 s2 = snowField(frag, time, amount, windX, windBoost, uShower) * snowW;
+      vec3 rimCol = mix(vec3(0.75, 0.82, 0.94), vec3(0.28, 0.38, 0.60), dayW);
+      vec3 flakeCol = mix(vec3(0.97, 0.98, 1.0), vec3(0.56, 0.67, 0.86), dayW);
+      col = mix(col, rimCol, clamp(s2.y * (0.16 + 0.80 * dayW), 0.0, 0.90));
+      col = mix(col, flakeCol, clamp(s2.x * (1.0 - 0.18 * dayW), 0.0, 0.96));
     }
 
     if (uFrost > 0.001) {
@@ -556,26 +630,30 @@ const SCENE_SVG = `<svg class="wim-svg" viewBox="0 0 320 200" preserveAspectRati
   </g>
   <g class="precip-snow">
     <g class="flakes-light">
-      <circle class="flake" cx="214" cy="86" r="1.7"></circle>
-      <circle class="flake" cx="258" cy="112" r="1.3"></circle>
-      <circle class="flake" cx="188" cy="128" r="1.5"></circle>
-      <circle class="flake" cx="292" cy="96" r="1.8"></circle>
-      <circle class="flake" cx="236" cy="142" r="1.2"></circle>
+      <circle class="flake" cx="196" cy="78" r="0.8" style="animation-duration:13.6s;animation-delay:-2.2s;--wim-drift:-4px"></circle>
+      <circle class="flake" cx="238" cy="46" r="0.8" style="animation-duration:12.4s;animation-delay:-6.1s;--wim-drift:5px"></circle>
+      <circle class="flake" cx="274" cy="96" r="0.8" style="animation-duration:14s;animation-delay:-1.4s;--wim-drift:3px"></circle>
+      <circle class="flake" cx="214" cy="128" r="0.8" style="animation-duration:11.8s;animation-delay:-8.6s;--wim-drift:-6px"></circle>
+      <circle class="flake" cx="302" cy="64" r="0.8" style="animation-duration:13.1s;animation-delay:-4.4s;--wim-drift:7px"></circle>
+      <circle class="flake" cx="168" cy="108" r="0.8" style="animation-duration:12.8s;animation-delay:-9.2s;--wim-drift:-3px"></circle>
     </g>
     <g class="flakes-mod">
-      <circle class="flake" cx="204" cy="104" r="1.4"></circle>
-      <circle class="flake" cx="276" cy="128" r="1.6"></circle>
-      <circle class="flake" cx="168" cy="92" r="1.2"></circle>
-      <circle class="flake" cx="308" cy="118" r="1.5"></circle>
-      <circle class="flake" cx="246" cy="78" r="1.3"></circle>
+      <circle class="flake" cx="226" cy="88" r="1.3" style="animation-duration:9.4s;animation-delay:-3.3s;--wim-drift:6px"></circle>
+      <circle class="flake" cx="286" cy="122" r="1.3" style="animation-duration:8.6s;animation-delay:-5.7s;--wim-drift:-5px"></circle>
+      <circle class="flake" cx="188" cy="58" r="1.3" style="animation-duration:10.2s;animation-delay:-1.1s;--wim-drift:4px"></circle>
+      <g transform="translate(258 70) scale(0.62)">
+        <path class="flake crystal" d="M0,-3.1 L0.42,-1.05 L1.7,-1.95 L0.78,-0.38 L2.85,-0.85 L0.95,0.22 L2.05,2.05 L0.48,0.78 L0,3.1 L-0.48,0.78 L-2.05,2.05 L-0.95,0.22 L-2.85,-0.85 L-0.78,-0.38 L-1.7,-1.95 L-0.42,-1.05 Z" style="animation-duration:7.6s;animation-delay:-2.8s;--wim-drift:8px"></path>
+      </g>
     </g>
     <g class="flakes-heavy">
-      <circle class="flake" cx="196" cy="118" r="1.2"></circle>
-      <circle class="flake" cx="268" cy="86" r="1.6"></circle>
-      <circle class="flake" cx="228" cy="152" r="1.3"></circle>
-      <circle class="flake" cx="300" cy="136" r="1.5"></circle>
-      <circle class="flake" cx="176" cy="146" r="1.2"></circle>
-      <circle class="flake" cx="252" cy="98" r="1.7"></circle>
+      <circle class="flake" cx="242" cy="140" r="2.2" style="animation-duration:6.4s;animation-delay:-4.1s;--wim-drift:-8px"></circle>
+      <circle class="flake" cx="176" cy="152" r="2.2" style="animation-duration:6.8s;animation-delay:-1.6s;--wim-drift:5px"></circle>
+      <g transform="translate(304 108) scale(0.78)">
+        <path class="flake crystal" d="M0,-3.1 L0.42,-1.05 L1.7,-1.95 L0.78,-0.38 L2.85,-0.85 L0.95,0.22 L2.05,2.05 L0.48,0.78 L0,3.1 L-0.48,0.78 L-2.05,2.05 L-0.95,0.22 L-2.85,-0.85 L-0.78,-0.38 L-1.7,-1.95 L-0.42,-1.05 Z" style="animation-duration:6.2s;animation-delay:-3.6s;--wim-drift:9px"></path>
+      </g>
+      <g transform="translate(214 112) scale(0.7)">
+        <path class="flake crystal" d="M0,-3.1 L0.42,-1.05 L1.7,-1.95 L0.78,-0.38 L2.85,-0.85 L0.95,0.22 L2.05,2.05 L0.48,0.78 L0,3.1 L-0.48,0.78 L-2.05,2.05 L-0.95,0.22 L-2.85,-0.85 L-0.78,-0.38 L-1.7,-1.95 L-0.42,-1.05 Z" style="animation-duration:7.1s;animation-delay:-5.2s;--wim-drift:-7px"></path>
+      </g>
     </g>
   </g>
 </svg>`;
@@ -931,6 +1009,7 @@ function paint(rec, now) {
     uRadius: [radii.tr * scale, radii.br * scale, radii.tl * scale, radii.bl * scale],
     uDpr: dpr,
     uGlass: refractionAllowed() ? 1 : 0,
+    uShower: view.shower ? 1 : 0,
   });
   if (query) {
     gpuGl.endQuery(gpuExt.TIME_ELAPSED_EXT);
@@ -1260,6 +1339,7 @@ function applyDom(rec) {
   link.dataset.level = surface.data.level;
   link.dataset.fog = surface.data.fog;
   link.dataset.thunder = surface.data.thunder;
+  link.dataset.shower = surface.data.shower;
   link.dataset.frost = surface.data.frost;
   link.dataset.status = surface.data.status;
   link.dataset.glass = refractionAllowed() ? "bevel" : "flat";

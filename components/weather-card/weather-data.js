@@ -106,6 +106,7 @@ export function mapSymbolCode(symbolCode, isNight) {
     precipLevel,
     thunder,
     fog,
+    shower,
   };
 }
 
@@ -535,6 +536,7 @@ export function domSurface(model) {
       level: String(model.scene.precipLevel),
       fog: model.scene.fog ? "true" : "false",
       thunder: model.scene.thunder ? "true" : "false",
+      shower: model.scene.shower ? "true" : "false",
       frost: frostAmount(model.temp) > 0 ? "true" : "false",
       status: model.stale ? "stale" : "ok",
     },

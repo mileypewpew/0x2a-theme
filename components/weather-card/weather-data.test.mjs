@@ -656,6 +656,45 @@ test("shaderen beholder sigden uten moon", () => {
   assert.match(src, /M232 52 a18 18 0 1 0 36 0 a18 18 0 1 0 -36 0 M245\.5 48\.2 a14 14 0 1 0 28 0 a14 14 0 1 0 -28 0/);
 });
 
+test("byger beholder shower gjennom mapping og temperatur", () => {
+  assert.equal(mapSymbolCode("snowshowers_night", true).shower, true);
+  assert.equal(mapSymbolCode("lightsnowshowers_day", false).shower, true);
+  assert.equal(mapSymbolCode("heavysnowshowers_polartwilight", false).shower, true);
+  assert.equal(mapSymbolCode("snow_night", true).shower, false);
+  assert.equal(mapSymbolCode("lightsnow_day", false).shower, false);
+  assert.equal(mapSymbolCode("heavyrainshowers_day", false).shower, true);
+  assert.equal(mapSymbolCode("rain", false).shower, false);
+  assert.equal(mapSymbolCode("clearsky_day", false).shower, false);
+  const model = resolveWeather({
+    temp: -3,
+    symbol_code: "snowshowers_night",
+    updated: "now",
+    is_night: true,
+    precipitation: { amount: 0.8, interval_hours: 1, kind: "snow" },
+  }, Date.parse("2026-12-09T22:00:00Z"));
+  assert.equal(model.scene.shower, true);
+  assert.equal(model.scene.precip, "snow");
+  assert.equal(domSurface(model).data.shower, "true");
+  const steady = resolveWeather({
+    temp: -3,
+    symbol_code: "snow_night",
+    updated: "now",
+    is_night: true,
+  }, Date.parse("2026-12-09T22:00:00Z"));
+  assert.equal(steady.scene.shower, false);
+  assert.equal(domSurface(steady).data.shower, "false");
+  const frozen = applyTemperature(mapSymbolCode("rainshowers_day", false), -3);
+  assert.equal(frozen.shower, true);
+  assert.equal(frozen.precip, "snow");
+  const sleet = applyKind(mapSymbolCode("sleetshowers_day", false), -3, {
+    amount: 1,
+    interval_hours: 1,
+    kind: "snow",
+  });
+  assert.equal(sleet.shower, true);
+  assert.equal(sleet.precip, "snow");
+});
+
 test("snøflak og frost følger symbol, nedbør og temperatur", () => {
   const snow = mapSymbolCode("snow_day", false);
   assert.equal(snowActive(snow, 2.4, { amount: 0.4, interval_hours: 1 }), true);
@@ -739,8 +778,35 @@ test("snøflak og frost følger symbol, nedbør og temperatur", () => {
   assert.match(card, /animationPaused/);
   assert.match(card, /uFrost/);
   assert.match(card, /uFlakes/);
+  assert.match(card, /uniform float uShower/);
+  assert.match(card, /uShower: view\.shower \? 1 : 0/);
   assert.match(card, /float rainStreak\(/);
-  assert.match(card, /1\.0 - smoothstep\(radPx \* 0\.2, radPx, dist\)/);
+  assert.match(card, /snowField\(frag, time, amount, windX, windBoost, uShower\)/);
+  assert.match(card, /18\.0 \* cellScale, 0\.6, 1\.1, 8\.0 \* speedK, 2\.5, 0\.60/);
+  assert.match(card, /28\.0 \* cellScale, 0\.9, 1\.7, 15\.0 \* speedK, 4\.0, 0\.75/);
+  assert.match(card, /40\.0 \* cellScale, 1\.4, 2\.8, 26\.0 \* speedK, 6\.0, 0\.90/);
+  assert.match(card, /68\.0 \* cellScale, 2\.6, 4\.6, 42\.0 \* speedK, 9\.0, 1\.00/);
+  assert.match(card, /float lean = clamp\(windX \* 1\.6, -1\.6, 1\.6\)/);
+  assert.match(card, /float cellScale = 1\.0 \+ narrow \* 0\.18/);
+  assert.match(card, /mix\(0\.4, 1\.0, smoothstep\(150\.0 \* px, 280\.0 \* px, frag\.x\)\)/);
+  assert.match(card, /mix\(0\.698, 2\.094, h4\)/);
+  assert.match(card, /float crystalDist\(/);
+  assert.equal(card.includes("1.0 - smoothstep(radPx * 0.2, radPx, dist)"), false);
+  assert.equal(card.includes("bokeh"), false);
+  assert.match(card, /class="flake crystal"/);
+  assert.match(card, /r="0\.8"/);
+  assert.match(card, /r="1\.3"/);
+  assert.match(card, /r="2\.2"/);
+  assert.match(card, /snowField\(frag,/);
+  assert.equal(card.includes("snowField(uv"), false);
+  assert.match(css, /--wim-drift/);
+  assert.match(css, /@keyframes wim-shower/);
+  assert.match(css, /data-shower="true"/);
+  assert.match(css, /data-shower="true"\] \.wim-svg \.precip-snow/);
+  assert.match(css, /prefers-reduced-motion:\s*reduce/);
+  const gl = readFileSync(new URL("./gl-quad.js", import.meta.url), "utf8");
+  assert.match(gl, /"uShower"/);
+  assert.match(gl, /uniform1f\(loc\.uShower/);
   assert.equal(card.includes("uv.x * 42.0"), false);
   assert.equal(card.includes("uv.x * 88.0"), false);
   assert.match(card, /uniform float uDpr/);
