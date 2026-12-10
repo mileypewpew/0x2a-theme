@@ -51,6 +51,7 @@ wim-weather-card:has(.wim-card[data-period="night"]) {
   --fog-fill: rgb(236 238 248 / 0.75);
   --bolt: #f6e27a;
   --wim-rim: 12px;
+  --wim-bevel: 16px;
   --scene-bg:
     linear-gradient(
       165deg,
@@ -115,6 +116,7 @@ wim-weather-card:has(.wim-card[data-period="night"]) {
   inset: 0;
   z-index: 1;
   pointer-events: none;
+  border-radius: inherit;
   background: linear-gradient(
     90deg,
     var(--scene-scrim) 0%,
@@ -122,18 +124,18 @@ wim-weather-card:has(.wim-card[data-period="night"]) {
     color-mix(in srgb, var(--scene-scrim) 90%, transparent) 58%,
     transparent 86%
   );
+  /* Myk åpning i fasen, ikke et hardt hull. Teksten starter innenfor fasen. */
+  -webkit-mask-image:
+    linear-gradient(to bottom, transparent 0, #000 var(--wim-bevel), #000 calc(100% - var(--wim-bevel)), transparent 100%),
+    linear-gradient(to right, transparent 0, #000 var(--wim-bevel), #000 calc(100% - var(--wim-bevel)), transparent 100%);
+  -webkit-mask-composite: source-in;
+  mask-image:
+    linear-gradient(to bottom, transparent 0, #000 var(--wim-bevel), #000 calc(100% - var(--wim-bevel)), transparent 100%),
+    linear-gradient(to right, transparent 0, #000 var(--wim-bevel), #000 calc(100% - var(--wim-bevel)), transparent 100%);
+  mask-composite: intersect;
 }
 
-/* Rimen er smalere enn 20 px padding, så teksten blir liggende på scrimen.
-   Hullet følger radiusen, ikke en rett ramme. */
-.card.wim-card[data-frost="true"]::before {
-  border-radius: inherit;
-  padding: var(--wim-rim);
-  -webkit-mask-image: linear-gradient(#000 0 0);
-  -webkit-mask-clip: content-box;
-  mask-image: linear-gradient(#000 0 0);
-  mask-clip: content-box;
-}
+/* Fasen er smalere enn 20 px padding, så teksten blir liggende på scrimen. */
 
 .card.wim-card[data-frost="true"]::after {
   content: "";
@@ -161,6 +163,60 @@ wim-weather-card:has(.wim-card[data-period="night"]) {
 }
 
 wim-weather-card[data-painted="1"][data-scene="webgl"] .card.wim-card[data-frost="true"]::after {
+  opacity: 0;
+}
+
+/* Statisk glasskant når shaderen ikke kjører. Tynn lyslinje og en mørk linje innenfor.
+   Ingen brytning. Skjules når WebGL selv tegner fasen. */
+.wim-glass {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  pointer-events: none;
+  border-radius: inherit;
+  clip-path: inset(0 round var(--wim-card-radius, var(--radius)));
+}
+
+.wim-glass::before,
+.wim-glass::after {
+  content: "";
+  position: absolute;
+  border-radius: inherit;
+  pointer-events: none;
+  -webkit-mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  mask-composite: exclude;
+}
+
+.wim-glass::before {
+  inset: 0;
+  padding: 1.5px;
+  background: linear-gradient(
+    135deg,
+    rgb(255 255 255 / 0.94) 0%,
+    rgb(255 255 255 / 0.62) 32%,
+    rgb(255 255 255 / 0.1) 68%,
+    rgb(255 255 255 / 0.22) 100%
+  );
+}
+
+.wim-glass::after {
+  inset: 1.5px;
+  padding: 1.5px;
+  background: linear-gradient(
+    315deg,
+    rgb(7 10 22 / 0.42) 0%,
+    rgb(7 10 22 / 0.16) 58%,
+    rgb(7 10 22 / 0.07) 100%
+  );
+}
+
+wim-weather-card[data-painted="1"][data-scene="webgl"] .wim-glass {
   opacity: 0;
 }
 
@@ -527,12 +583,52 @@ wim-weather-card[data-static="1"] .wim-svg .bolt {
   }
 }
 
+@media (prefers-contrast: more), (prefers-reduced-transparency: reduce) {
+  .card.wim-card::before,
+  .card.wim-card[data-glass="flat"]::before {
+    background: linear-gradient(
+      90deg,
+      var(--scene-scrim) 0%,
+      var(--scene-scrim) 72%,
+      color-mix(in srgb, var(--scene-scrim) 97%, transparent) 100%
+    );
+    -webkit-mask-image:
+      linear-gradient(to bottom, transparent 0, #000 2px, #000 calc(100% - 2px), transparent 100%),
+      linear-gradient(to right, transparent 0, #000 2px, #000 calc(100% - 2px), transparent 100%);
+    mask-image:
+      linear-gradient(to bottom, transparent 0, #000 2px, #000 calc(100% - 2px), transparent 100%),
+      linear-gradient(to right, transparent 0, #000 2px, #000 calc(100% - 2px), transparent 100%);
+  }
+}
+
+.card.wim-card[data-glass="flat"]::before {
+  background: linear-gradient(
+    90deg,
+    var(--scene-scrim) 0%,
+    var(--scene-scrim) 72%,
+    color-mix(in srgb, var(--scene-scrim) 97%, transparent) 100%
+  );
+  -webkit-mask-image:
+    linear-gradient(to bottom, transparent 0, #000 2px, #000 calc(100% - 2px), transparent 100%),
+    linear-gradient(to right, transparent 0, #000 2px, #000 calc(100% - 2px), transparent 100%);
+  mask-image:
+    linear-gradient(to bottom, transparent 0, #000 2px, #000 calc(100% - 2px), transparent 100%),
+    linear-gradient(to right, transparent 0, #000 2px, #000 calc(100% - 2px), transparent 100%);
+}
+
 @media (prefers-reduced-motion: reduce) {
   .card.wim-card:hover {
     transform: none;
   }
 
   .wim-gear {
+    transition: none;
+  }
+
+  .wim-glass,
+  .wim-glass::before,
+  .wim-glass::after {
+    animation: none;
     transition: none;
   }
 

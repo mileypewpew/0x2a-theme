@@ -7,6 +7,7 @@ og prosjektet følger [semver](https://semver.org/lang/nb/).
 
 ### Lagt til
 
+- Værkortet har en glassfas langs kanten. Fasen bøyer kortets egen scene (stjerner, snø og himmel) i shaderen, én gang per piksel, uten ny tekstur. En tynn lyslinje og en svak indre kant gir tykkelse. Glasset vises også over 0 °C. Frost legges oppå når det er 0 °C eller kaldere. Uten WebGL er kanten en statisk CSS-linje, uten brytning. Ved høyere kontrast eller redusert gjennomsiktighet blir scrimen sterkere og brytningen slås av.
 - Værkortet tegner snøflak og frostrand. Snø når symbolet er snø eller sludd, eller når nedbør er over 0 og temperaturen er under 0 °C. Frost når temperaturen er 0 °C eller lavere. Flakene er små og faller rolig. Frosten ligger i kanten, utenpå teksten. Uten WebGL eller ved redusert bevegelse brukes en stillestående CSS-kant og faste flak. Smale kort får færre flak. Skjult fane og kort utenfor bildet tegnes ikke.
 
 ### Endret

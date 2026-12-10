@@ -33,6 +33,8 @@ Scenen styres av `symbol_code`, `is_night` og temperatur. Minst klart, lettskyet
 
 Snøflak tegnes når symbolet er en snø- eller sluddvariant, også `snowshowers`, `lightsnow`, `heavysnow` og `sleet` med suffiks `_day`, `_night` eller `_polartwilight`, eller når det allerede er nedbør, mengden er over 0 og temperaturen er under 0 °C. Et tørt symbol får ikke flak, selv om `precipitation.amount` er satt. Flakene er små og myke, med langsom drift, ikke ikoner. Budsjettet er 48 flak på et bredt kort. Under 480 px CSS-bredde, eller når DPR er minst 2 og bredden er under 720 px, er budsjettet 16. Nesten hele budsjettet tegnes, fordelt over kortet, også etter stedsbytte. DPR klemmes til 1 under 480 px og til 2 ellers. Frost tegnes når temperaturen er 0 °C eller lavere: en myk rimkant i shaderen, uten kornete støy, og den samme 12 px kanten i CSS når shaderen ikke kjører. Randen ligger bak teksten. Avstanden til randen er avstanden til en avrundet rektangel, med radius fra kortets brukte `border-radius` ganger bufferens pikselforhold, og omtrent 1 px myk kant. Lerretet klippes med `overflow: hidden`, samme radius og `clip-path`. Glassdråper er ikke med.
 
+Kanten er en glassfas på 16 CSS-px, også når det er varmere enn 0 °C. Shaderen regner scenen én gang, på et punkt forskjøvet langs normalen til den avrundede rektangelen. Forskyvningen er størst ytterst og 0 der fasen slutter. Midten er uforskyvet. En lyslinje på omtrent 1–2 px ligger ytterst, sterkest mot øvre venstre, med en svak mørk linje like innenfor. Frost ligger oppå fasen, innenfor lyslinjen. Kortet er ikke gjennomsiktig mot panelet bak. Teksten ligger i DOM, over scrimen, og bøyes ikke. Uten WebGL, ved redusert bevegelse, eller når økten er låst til SVG, tegnes lyslinjen og den mørke linjen i CSS, uten brytning. `prefers-contrast: more` og `prefers-reduced-transparency: reduce` gir sterkere scrim og slår av brytningen. Det brukes ikke `backdrop-filter: url()`.
+
 Målene følger v0.1-kortet: 20 px padding, 20 px radius, `--card-min-h: 8.75rem` fra 640 px, ingen min-høyde under det.
 
 ## Filer
@@ -133,16 +135,16 @@ Gzip under er `gzip -9` (`gzip.compress` nivå 9). Målesiden bruker `Compressio
 
 | Fil | Rå | gzip -9 |
 | --- | ---: | ---: |
-| `wim-weather-card.js` | 46 801 byte | 13 379 byte (13,4 kB) |
-| `gl-quad.js` | 5 336 byte | 1 823 byte (1,8 kB) |
+| `wim-weather-card.js` | 52 676 byte | 15 190 byte (15,2 kB) |
+| `gl-quad.js` | 5 518 byte | 1 875 byte (1,9 kB) |
 | `weather-data.js` | 24 802 byte | 7 697 byte (7,7 kB) |
 | `weather-place.js` | 16 254 byte | 5 357 byte (5,4 kB) |
 | `fps-gate.js` | 3 042 byte | 1 229 byte (1,2 kB) |
-| `wim-weather-card.css` | 13 627 byte | 3 484 byte (3,5 kB) |
-| Kortkode til sammen (js + css, sum av gzip) | 109 862 byte | 32 969 byte (33,0 kB) |
-| Samme filer gzip-et som én blob | | 31 691 byte (31,7 kB) |
+| `wim-weather-card.css` | 16 949 byte | 4 006 byte (4,0 kB) |
+| Kortkode til sammen (js + css, sum av gzip) | 119 241 byte | 35 354 byte (35,4 kB) |
+| Samme filer gzip-et som én blob | | 34 076 byte (34,1 kB) |
 
-Før rå WebGL var Three.js 189 462 byte gzip -9. Etter rå WebGL, før kontrakt 1.1, var kortkoden 16,5 kB summert. Med vind og nedbør er den 20,5 kB. Med månefase er den 24,3 kB. Med stedvelger er den 29,8 kB. Med snøflak og frostrand er den 31,4 kB. Med tydeligere tannhjul er den 32,2 kB. Med synlige flak, myk rim og hentetid er den 33,0 kB. Three.js er fortsatt borte. Overflaten er støy og noen ellipser, ikke et bilde.
+Før rå WebGL var Three.js 189 462 byte gzip -9. Etter rå WebGL, før kontrakt 1.1, var kortkoden 16,5 kB summert. Med vind og nedbør er den 20,5 kB. Med månefase er den 24,3 kB. Med stedvelger er den 29,8 kB. Med snøflak og frostrand er den 31,4 kB. Med tydeligere tannhjul er den 32,2 kB. Med synlige flak, myk rim og hentetid er den 33,0 kB. Med glassfas er den 35,4 kB. Three.js er fortsatt borte. Overflaten er støy og noen ellipser, ikke et bilde.
 
 Kjørt headless i denne virtuelle maskinen, Chrome med SwiftShader. **Dette er ikke en vanlig laptop.** Render-strengen skrives ikke ut. Åpne `bench.html` på egen maskin for tall som gjelder den. Tabellen under er den eldre Three.js-kjøringen. `?freeze=2` holder shader-tiden stille, til sammenligning.
 

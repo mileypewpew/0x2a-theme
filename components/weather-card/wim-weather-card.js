@@ -61,6 +61,7 @@ const FRAGMENT = `
   uniform float uRim;
   uniform vec4 uRadius;
   uniform float uDpr;
+  uniform float uGlass;
 
   float hash(vec2 p) {
     vec3 p3 = fract(vec3(p.xyx) * 0.1031);
@@ -186,6 +187,31 @@ const FRAGMENT = `
     return clamp(rim, 0.0, 1.0) * strength;
   }
 
+  // Innover-normal fra gradienten til sdRoundRect. Lengden normaliseres bort.
+  vec2 sdfNormal(vec2 px) {
+    float e = max(uDpr, 1.0);
+    float dx = sdRoundRect(px + vec2(e, 0.0), uRes, uRadius) - sdRoundRect(px - vec2(e, 0.0), uRes, uRadius);
+    float dy = sdRoundRect(px + vec2(0.0, e), uRes, uRadius) - sdRoundRect(px - vec2(0.0, e), uRes, uRadius);
+    vec2 g = vec2(dx, dy);
+    float len = length(g);
+    if (len < 0.0001) return vec2(0.0, 1.0);
+    return g / len;
+  }
+
+  // Skarp lyslinje, omtrent 1–2 CSS-px, helt ytterst på kanten.
+  float glassRim(float dist, float px) {
+    float inner = 1.0 - smoothstep(0.2 * px, 1.35 * px, dist);
+    float outer = smoothstep(-0.15 * px, 0.22 * px, dist);
+    return clamp(inner * outer, 0.0, 1.0);
+  }
+
+  // Svak mørk linje like innenfor lyslinjen. Smalt, ikke en ramme.
+  float glassLip(float dist, float px) {
+    float up = smoothstep(1.45 * px, 2.35 * px, dist);
+    float down = 1.0 - smoothstep(2.55 * px, 3.7 * px, dist);
+    return clamp(up * down, 0.0, 1.0);
+  }
+
   float moonRing(vec2 p, vec2 c, float r) {
     return smoothstep(0.028, 0.0, abs(length(p - c) - r));
   }
@@ -201,8 +227,21 @@ const FRAGMENT = `
   }
 
   void main() {
-    float edgeDist = sdRoundRect(gl_FragCoord.xy, uRes, uRadius);
-    vec2 uv = gl_FragCoord.xy / max(uRes, vec2(1.0));
+    vec2 frag = gl_FragCoord.xy;
+    float edgeDist = sdRoundRect(frag, uRes, uRadius);
+    float px = max(uDpr, 1.0);
+    // Fasen er 14 CSS-px. Konveks kurve: størst forskyvning ytterst, 0 der fasen slutter.
+    // Scenen samples bare her, én gang. uGlass 0 er høy kontrast eller mindre gjennomsiktighet.
+    vec2 nIn = sdfNormal(frag);
+    float bevelPx = 16.0 * px;
+    float bevelT = clamp(max(edgeDist, 0.0) / bevelPx, 0.0, 1.0);
+    float bevelS = 1.0 - bevelT;
+    float bevelProfile = bevelS * bevelS * (3.0 - 2.0 * bevelS);
+    float glassOn = step(0.5, uGlass);
+    float bevelShift = bevelProfile * glassOn * 18.0 * px;
+    vec2 samplePx = frag + nIn * bevelShift;
+    vec2 uv = samplePx / max(uRes, vec2(1.0));
+    vec2 uv0 = frag / max(uRes, vec2(1.0));
     float aspect = uRes.x / max(uRes.y, 1.0);
     vec2 p = vec2(uv.x * aspect, uv.y);
     float motion = clamp(uMotion, 0.0, 1.0);
@@ -373,7 +412,8 @@ const FRAGMENT = `
     }
 
     if (uFrost > 0.001) {
-      float fr = frostRim(uv, uFrost, max(uRim, 1.0), edgeDist);
+      float fr = frostRim(uv0, uFrost, max(uRim, 1.0), edgeDist);
+      fr *= smoothstep(7.0 * px, 11.0 * px, edgeDist);
       vec3 ice = mix(vec3(0.80, 0.88, 0.97), vec3(0.92, 0.95, 1.0), nightW);
       col = mix(col, ice, clamp(fr * 0.5, 0.0, 0.38));
     }
@@ -408,6 +448,24 @@ const FRAGMENT = `
       }
       col += vec3(0.98, 0.95, 0.72) * bolt * flash;
     }
+
+    // Tykkelse og kantlys ligger på den ekte kanten, etter frost, så linjen blir værende.
+    vec2 nOut = -nIn;
+    vec2 lightDir = normalize(vec2(-0.62, 0.78));
+    float facing = dot(nOut, lightDir);
+    float lit = clamp(facing, 0.0, 1.0);
+    float shade = clamp(-facing, 0.0, 1.0);
+    float gain = mix(0.16, 1.0, lit);
+    float lip = glassLip(edgeDist, px);
+    float groove = lip * (0.05 + 0.10 * shade);
+    col = mix(col, col * vec3(0.55, 0.58, 0.66), groove);
+    // Hvit, skarp linje. Svak fargesplitt under 1 px, uten å bli en farget ramme.
+    float spec = glassRim(edgeDist, px);
+    float specR = glassRim(edgeDist - 0.4 * px, px);
+    float specB = glassRim(edgeDist + 0.4 * px, px);
+    col = mix(col, vec3(1.0), spec * gain * 0.9);
+    col.r = clamp(col.r + (specR - spec) * gain * 0.08, 0.0, 1.0);
+    col.b = clamp(col.b + (specB - spec) * gain * 0.06, 0.0, 1.0);
 
     float shape = smoothstep(-0.5, 0.5, edgeDist);
     gl_FragColor = vec4(clamp(col, 0.0, 1.0), shape);
@@ -618,6 +676,12 @@ const fpsGate = createFpsGate();
 let debugCards = 0;
 let pageDebug = null;
 const motionMedia = window.matchMedia("(prefers-reduced-motion: reduce)");
+const contrastMedia = window.matchMedia("(prefers-contrast: more)");
+const transparencyMedia = window.matchMedia("(prefers-reduced-transparency: reduce)");
+
+function refractionAllowed() {
+  return !contrastMedia.matches && !transparencyMedia.matches;
+}
 
 let renderer = null;
 let bufferW = 0;
@@ -866,6 +930,7 @@ function paint(rec, now) {
     uRim: FROST_RIM_PX * dpr,
     uRadius: [radii.tr * scale, radii.br * scale, radii.tl * scale, radii.bl * scale],
     uDpr: dpr,
+    uGlass: refractionAllowed() ? 1 : 0,
   });
   if (query) {
     gpuGl.endQuery(gpuExt.TIME_ELAPSED_EXT);
@@ -1197,6 +1262,7 @@ function applyDom(rec) {
   link.dataset.thunder = surface.data.thunder;
   link.dataset.frost = surface.data.frost;
   link.dataset.status = surface.data.status;
+  link.dataset.glass = refractionAllowed() ? "bevel" : "flat";
   link.style.setProperty("--temp-hue", surface.css["--temp-hue"]);
   link.style.setProperty("--temp-mix", surface.css["--temp-mix"]);
   link.style.setProperty("--wim-lean", surface.css["--wim-lean"]);
@@ -1234,6 +1300,14 @@ function applyDom(rec) {
   if (rec.debug) paintDebug();
 }
 
+function ensureGlass(link) {
+  if (link.querySelector(":scope > .wim-glass")) return;
+  const node = document.createElement("div");
+  node.className = "wim-glass";
+  node.setAttribute("aria-hidden", "true");
+  link.append(node);
+}
+
 function ensureScene(link) {
   let scene = link.querySelector(":scope > .wim-scene");
   if (!scene) {
@@ -1243,6 +1317,7 @@ function ensureScene(link) {
     link.prepend(scene);
   }
   if (!scene.querySelector(".wim-svg")) scene.insertAdjacentHTML("afterbegin", SCENE_SVG);
+  ensureGlass(link);
   applyCardClip(link);
   return scene;
 }
@@ -1262,6 +1337,7 @@ function showFallback(rec) {
   rec.model = null;
   rec.link.classList.remove("is-webgl");
   rec.link.querySelector(":scope > .wim-scene")?.remove();
+  rec.link.querySelector(":scope > .wim-glass")?.remove();
   setMode(rec, "off");
 }
 
@@ -1448,6 +1524,17 @@ class WimWeatherCard extends HTMLElement {
 motionMedia.addEventListener("change", () => {
   for (const rec of records.values()) syncGraphics(rec);
 });
+
+function onGlassMedia() {
+  for (const rec of records.values()) {
+    if (rec.link) rec.link.dataset.glass = refractionAllowed() ? "bevel" : "flat";
+    rec.dirty = true;
+  }
+  kick();
+}
+
+contrastMedia.addEventListener("change", onGlassMedia);
+transparencyMedia.addEventListener("change", onGlassMedia);
 
 if (!customElements.get("wim-weather-card")) {
   customElements.define("wim-weather-card", WimWeatherCard);
