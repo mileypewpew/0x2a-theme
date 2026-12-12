@@ -63,7 +63,9 @@ export function createQuadRenderer(fragmentSource, onLost) {
     antialias: false,
     depth: false,
     stencil: false,
-    premultipliedAlpha: false,
+    // true, og shaderen premultipliserer. false + rett alfa gir rgb > a.
+    // Det er udefinert i en D3D-kompositor og blir en hvit kant.
+    premultipliedAlpha: true,
     preserveDrawingBuffer: true,
     failIfMajorPerformanceCaveat: false,
     powerPreference: "low-power",
@@ -111,6 +113,9 @@ export function createQuadRenderer(fragmentSource, onLost) {
   gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
   gl.disable(gl.DEPTH_TEST);
   gl.disable(gl.SCISSOR_TEST);
+  gl.disable(gl.BLEND);
+  gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+  gl.clearColor(0, 0, 0, 0);
 
   return {
     canvas,
@@ -120,9 +125,13 @@ export function createQuadRenderer(fragmentSource, onLost) {
       canvas.width = width;
       canvas.height = height;
       gl.viewport(0, 0, width, height);
+      gl.disable(gl.BLEND);
+      gl.clearColor(0, 0, 0, 0);
     },
     draw(values) {
       gl.useProgram(program);
+      gl.disable(gl.BLEND);
+      gl.clear(gl.COLOR_BUFFER_BIT);
       gl.uniform1f(loc.uTime, values.uTime);
       gl.uniform2f(loc.uRes, values.uRes[0], values.uRes[1]);
       gl.uniform1f(loc.uPeriod, values.uPeriod);

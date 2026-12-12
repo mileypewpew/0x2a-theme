@@ -7,6 +7,7 @@ import {
   createFpsGate,
   effectBudget,
   observeFrame,
+  sceneBufferSize,
   pauseFpsSampling,
   resumeFpsSampling,
 } from "./fps-gate.js";
@@ -113,6 +114,26 @@ test("flak og DPR skaleres ned på smalt kort", () => {
   assert.equal(animationPaused(true, true), true);
   assert.equal(animationPaused(false, false), true);
   assert.equal(animationPaused(false, true), false);
+});
+
+test("DPR 1,25 og 1,5 gir buffer i multiplum av 4", () => {
+  const quarter = sceneBufferSize(360, 200, 1.25);
+  assert.equal(quarter.w, 452);
+  assert.equal(quarter.h, 252);
+  assert.equal(quarter.w % 4, 0);
+  assert.equal(quarter.h % 4, 0);
+  assert.ok(Math.abs(quarter.scale - 452 / 360) < 1e-12);
+  const half = sceneBufferSize(360, 200, 1.5);
+  assert.equal(half.w, 540);
+  assert.equal(half.h, 300);
+  assert.equal(half.scale, 1.5);
+  const odd = sceneBufferSize(333, 181, 1.5);
+  assert.equal(odd.w, 500);
+  assert.equal(odd.h, 272);
+  assert.equal(odd.w % 4, 0);
+  assert.ok(odd.scale > 1.45 && odd.scale < 1.55);
+  assert.equal(sceneBufferSize(0, 200, 1.5).w, 0);
+  assert.equal(sceneBufferSize(360, 200, Number.NaN).scale, 1);
 });
 
 test("pause mates ikke inn, og vinduet starter på nytt", () => {
