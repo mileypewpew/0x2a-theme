@@ -26,6 +26,25 @@ export const EFFECT_BUDGET = {
   highDprWidth: 720,
 };
 
+/**
+ * Tegnebuffer i enhetspiksler. Bredde og høyde kvantiseres til 4.
+ * scale er faktiske bufferpiksler per CSS-piksel, også når DPR ikke er heltall
+ * og avrundingen ikke treffer devicePixelRatio eksakt.
+ */
+export function sceneBufferSize(cssWidth, cssHeight, dpr) {
+  const ratio = Number.isFinite(dpr) && dpr > 0 ? dpr : 1;
+  const quant = (css) => {
+    const n = Number(css);
+    if (!Number.isFinite(n) || n <= 0) return 0;
+    return Math.max(0, Math.round((n * ratio) / 4) * 4);
+  };
+  const w = quant(cssWidth);
+  const h = quant(cssHeight);
+  const width = Number(cssWidth);
+  const scale = Number.isFinite(width) && width > 0 && w > 0 ? w / width : ratio;
+  return { w, h, scale };
+}
+
 export function effectBudget(cssWidth, deviceRatio) {
   const width = Number(cssWidth);
   const ratio = Number.isFinite(deviceRatio) && deviceRatio > 0 ? deviceRatio : 1;

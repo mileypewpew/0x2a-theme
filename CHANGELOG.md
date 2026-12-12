@@ -17,6 +17,7 @@ og prosjektet følger [semver](https://semver.org/lang/nb/).
 
 ### Fikset
 
+- Glasskanten på værkortet ble en hvit stripe og et lyst slør på Windows, i både Chrome og Firefox (ANGLE/D3D11). Shaderen skrev rett alfa, så rgb kunne være større enn alfa i kanten og utenfor radius. Den skriver nå premultiplisert farge, og WebGL-konteksten er merket deretter. NaN og Inf klampes til 0. Ikke-heltalls DPR bruker bufferens faktiske pikselforhold.
 - Snøflak vises for snø- og sluddsymboler, også byger og suffiksene `_day`, `_night` og `_polartwilight`, og når det allerede faller nedbør under 0 °C. Byger beholder et eget flagg gjennom mappingen. Etter stedsbytte eller posisjon tegnes scenen på nytt med det nye været.
 - Frostranden er en myk rimkant på 12 px, uten kornete pikselstøy. Teksten ligger fortsatt innenfor kanten. Det gjelder lys og mørk himmel, og CSS-kanten når shaderen ikke kjører. Randen følger kortets avrundede hjørner.
 - Bunnen etter et værkall sier «Hentet» og klokken da kortet tok svaret i bruk. `updated` er modellkjøringen og kan være lik for flere steder. Er den eldre enn 90 minutter, står også «varsel» med den tiden.

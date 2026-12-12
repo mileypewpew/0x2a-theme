@@ -7,7 +7,7 @@
  * disconnectedCallback rydder opp.
  */
 
-import { animationPaused, createFpsGate, effectBudget, observeFrame, pauseFpsSampling, resumeFpsSampling } from "./fps-gate.js";
+import { animationPaused, createFpsGate, effectBudget, observeFrame, pauseFpsSampling, resumeFpsSampling, sceneBufferSize } from "./fps-gate.js";
 import { createQuadRenderer } from "./gl-quad.js";
 import {
   FROST_RIM_PX,
@@ -265,7 +265,7 @@ const FRAGMENT = `
     float dy = sdRoundRect(px + vec2(0.0, e), uRes, uRadius) - sdRoundRect(px - vec2(0.0, e), uRes, uRadius);
     vec2 g = vec2(dx, dy);
     float len = length(g);
-    if (len < 0.0001) return vec2(0.0, 1.0);
+    if (!(len >= 0.0001)) return vec2(0.0, 1.0);
     return g / len;
   }
 
@@ -295,6 +295,12 @@ const FRAGMENT = `
     maria += 0.72 * smoothstep(1.05, 0.4, length(b));
     maria += 0.55 * smoothstep(1.05, 0.38, length(c));
     return clamp(maria * (0.7 + 0.3 * noise(t * 5.2 + vec2(2.1, 0.6))), 0.0, 1.0);
+  }
+
+  // NaN og Inf blir 0. På D3D kan de ellers bli hvite i UNORM.
+  float finite01(float x) {
+    if (!(x <= 1e10 && x >= -1e10)) return 0.0;
+    return clamp(x, 0.0, 1.0);
   }
 
   void main() {
@@ -542,7 +548,11 @@ const FRAGMENT = `
     col.b = clamp(col.b + (specB - spec) * gain * 0.06, 0.0, 1.0);
 
     float shape = smoothstep(-0.5, 0.5, edgeDist);
-    gl_FragColor = vec4(clamp(col, 0.0, 1.0), shape);
+    vec3 outCol = vec3(finite01(col.r), finite01(col.g), finite01(col.b));
+    shape = finite01(shape);
+    // Premultiplikert, samme avtale som premultipliedAlpha: true.
+    // Rett alfa med rgb > a blir en hvit kant på ANGLE/D3D11.
+    gl_FragColor = vec4(outCol * shape, shape);
   }
 `;
 
@@ -954,11 +964,12 @@ function paint(rec, now) {
   if (!renderer || rec.mode !== "webgl" || !rec.canvas || !rec.model) return false;
   const rect = rec.link.getBoundingClientRect();
   const budget = effectBudget(rect.width, window.devicePixelRatio || 1);
-  const dpr = budget.dpr;
+  const buf = sceneBufferSize(rect.width, rect.height, budget.dpr);
+  const w = buf.w;
+  const h = buf.h;
+  const dpr = buf.scale;
   debug.dpr = dpr;
   debug.flakes = budget.flakes;
-  const w = Math.max(0, Math.round(rect.width * dpr / 4) * 4);
-  const h = Math.max(0, Math.round(rect.height * dpr / 4) * 4);
   if (w < 8 || h < 8) return false;
   if (bufferW !== w || bufferH !== h) {
     bufferW = w;
@@ -969,8 +980,8 @@ function paint(rec, now) {
   const view = rec.model.scene;
   const sun = rec.model.sun;
   const radii = applyCardClip(rec.link);
-  // Bufferen er devicePixelRatio, kvantisert til 4 px. Radien følger den.
-  const scale = rect.width > 0 ? w / rect.width : dpr;
+  // Bufferen er kvantisert til 4 px. dpr er faktiske bufferpiksler per CSS-piksel.
+  const scale = dpr;
   debug.sun = Boolean(sun);
   let query = null;
   if (gpuExt && gpuGl) {
