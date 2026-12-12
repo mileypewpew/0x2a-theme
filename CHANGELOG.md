@@ -17,6 +17,7 @@ og prosjektet følger [semver](https://semver.org/lang/nb/).
 
 ### Fikset
 
+- Værkortets fragment kaller ikke lenger smoothstep med fallende kanter. I GLSL ES 1.00 er resultatet udefinert når den første kanten er større enn den andre. Hvert slikt kall er 1,0 minus smoothstep med stigende kanter, samme kurve.
 - Glasskanten på værkortet ble en hvit stripe og et lyst slør på Windows, i både Chrome og Firefox (ANGLE/D3D11). Shaderen skrev rett alfa, så rgb kunne være større enn alfa i kanten og utenfor radius. Den skriver nå premultiplisert farge, og WebGL-konteksten er merket deretter. NaN og Inf klampes til 0. Ikke-heltalls DPR bruker bufferens faktiske pikselforhold.
 - Snøflak vises for snø- og sluddsymboler, også byger og suffiksene `_day`, `_night` og `_polartwilight`, og når det allerede faller nedbør under 0 °C. Byger beholder et eget flagg gjennom mappingen. Etter stedsbytte eller posisjon tegnes scenen på nytt med det nye været.
 - Frostranden er en myk rimkant på 12 px, uten kornete pikselstøy. Teksten ligger fortsatt innenfor kanten. Det gjelder lys og mørk himmel, og CSS-kanten når shaderen ikke kjører. Randen følger kortets avrundede hjørner.

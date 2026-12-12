@@ -64,6 +64,8 @@ const FRAGMENT = `
   uniform float uGlass;
   uniform float uShower;
 
+  // GLSL ES 1.00: smoothstep er udefinert når edge0 >= edge1.
+  // Fallende kant er 1.0 minus et kall med stigende kanter.
   float hash(vec2 p) {
     vec3 p3 = fract(vec3(p.xyx) * 0.1031);
     p3 += dot(p3, p3.yzx + 33.33);
@@ -112,7 +114,7 @@ const FRAGMENT = `
     vec2 p = f - vec2(0.5, 0.5) - vec2((h2 - 0.5) * 0.9, (h3 - 0.5) * room * 0.85);
     float wid = mix(0.01, 0.045, h3);
     vec2 q = vec2(p.x / wid, p.y / len);
-    float streak = smoothstep(1.0, 0.22, length(q));
+    float streak = 1.0 - smoothstep(0.22, 1.0, length(q));
     float alpha = mix(0.28, 1.0, h3) * mix(0.45, 1.0, depth * 0.22);
     return streak * show * alpha;
   }
@@ -284,16 +286,16 @@ const FRAGMENT = `
   }
 
   float moonRing(vec2 p, vec2 c, float r) {
-    return smoothstep(0.028, 0.0, abs(length(p - c) - r));
+    return 1.0 - smoothstep(0.0, 0.028, abs(length(p - c) - r));
   }
 
   float moonSurface(vec2 t) {
     vec2 a = (t - vec2(-0.12, 0.18)) / vec2(0.36, 0.24);
     vec2 b = (t - vec2(0.22, -0.14)) / vec2(0.22, 0.15);
     vec2 c = (t - vec2(-0.26, -0.18)) / vec2(0.16, 0.12);
-    float maria = smoothstep(1.05, 0.42, length(a));
-    maria += 0.72 * smoothstep(1.05, 0.4, length(b));
-    maria += 0.55 * smoothstep(1.05, 0.38, length(c));
+    float maria = 1.0 - smoothstep(0.42, 1.05, length(a));
+    maria += 0.72 * (1.0 - smoothstep(0.4, 1.05, length(b)));
+    maria += 0.55 * (1.0 - smoothstep(0.38, 1.05, length(c)));
     return clamp(maria * (0.7 + 0.3 * noise(t * 5.2 + vec2(2.1, 0.6))), 0.0, 1.0);
   }
 
@@ -394,7 +396,7 @@ const FRAGMENT = `
     if (uHasSun > 0.5) sunVis *= sunGate;
     vec3 sunCore = mix(vec3(1.0, 0.86, 0.48), vec3(1.0, 0.55, 0.28), lowSun);
     vec3 sunHalo = mix(vec3(1.0, 0.78, 0.42), vec3(1.0, 0.48, 0.24), lowSun);
-    col += sunCore * smoothstep(0.11, 0.07, sd) * sunVis;
+    col += sunCore * (1.0 - smoothstep(0.07, 0.11, sd)) * sunVis;
     col += sunHalo * exp(-sd * 4.2) * 0.55 * sunVis;
 
     // Uten moon: samme sigd som før. Med moon: fase, limb/north og asimut som sola.
@@ -403,8 +405,8 @@ const FRAGMENT = `
     if (uHasMoon < 0.5) {
       vec2 moonPos = vec2(aspect * 0.80, 0.74);
       vec2 m = p - moonPos;
-      float body = smoothstep(0.095, 0.075, length(m));
-      float bite = smoothstep(0.08, 0.055, length(m - vec2(0.045, 0.018)));
+      float body = 1.0 - smoothstep(0.075, 0.095, length(m));
+      float bite = 1.0 - smoothstep(0.055, 0.08, length(m - vec2(0.045, 0.018)));
       float crescent = clamp(body - bite, 0.0, 1.0);
       col += vec3(0.93, 0.94, 1.0) * crescent * nightBody;
       col += vec3(0.72, 0.76, 1.0) * exp(-length(m) * 9.0) * 0.4 * nightBody;
@@ -416,7 +418,7 @@ const FRAGMENT = `
       vec2 m = p - moonPos;
       float rad = 0.086;
       float d = length(m);
-      float disc = smoothstep(rad + 0.008, rad - 0.003, d);
+      float disc = 1.0 - smoothstep(rad - 0.003, rad + 0.008, d);
       // Prøvepunkt, y opp. Samme skjermvinkel som SVG rotate(-(limb + 90)).
       float rot = (-uMoonLimb - 90.0) * 0.01745329252;
       float cs = cos(rot);
@@ -456,7 +458,7 @@ const FRAGMENT = `
     vec2 sf = fract(sg) - 0.5;
     float sh = hash(sid);
     float tw = motion > 0.5 ? 0.55 + 0.45 * sin(uTime * (1.2 + sh * 3.0) + sh * 30.0) : 0.85;
-    float star = smoothstep(0.045, 0.0, length(sf)) * step(0.84, sh) * tw;
+    float star = (1.0 - smoothstep(0.0, 0.045, length(sf))) * step(0.84, sh) * tw;
     star *= nightBody * (1.0 - clouds);
     col += vec3(0.95, 0.96, 1.0) * star;
 
@@ -517,13 +519,13 @@ const FRAGMENT = `
     if (uThunder > 0.5) {
       vec2 b = p - vec2(aspect * 0.58, 0.58);
       float zig = abs(b.x - 0.07 * sin(b.y * 26.0));
-      float bolt = smoothstep(0.03, 0.0, zig);
-      bolt *= smoothstep(-0.32, -0.05, b.y) * smoothstep(0.42, 0.05, b.y);
+      float bolt = 1.0 - smoothstep(0.0, 0.03, zig);
+      bolt *= smoothstep(-0.32, -0.05, b.y) * (1.0 - smoothstep(0.05, 0.42, b.y));
       float flash = 0.72;
       if (motion > 0.5) {
         float cyc = fract(uTime * 0.22);
-        float burst = smoothstep(0.0, 0.02, cyc) * smoothstep(0.08, 0.035, cyc);
-        burst += 0.65 * smoothstep(0.11, 0.13, cyc) * smoothstep(0.19, 0.145, cyc);
+        float burst = smoothstep(0.0, 0.02, cyc) * (1.0 - smoothstep(0.035, 0.08, cyc));
+        burst += 0.65 * smoothstep(0.11, 0.13, cyc) * (1.0 - smoothstep(0.145, 0.19, cyc));
         flash = 0.55 + burst;
       }
       col += vec3(0.98, 0.95, 0.72) * bolt * flash;
