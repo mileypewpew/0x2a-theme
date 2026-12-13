@@ -403,18 +403,35 @@ test("feilsøkingslag tar ikke med source", () => {
   assert.ok(long.split("\n").find((line) => line.startsWith("renderer ")).length <= "renderer ".length + 72);
 });
 
-test("stjerneradius er 1,25 CSS-px og minst 1,75 enhetspiksler", () => {
-  function radiusCss(dpr) {
-    const px = Math.max(Number(dpr) || 1, 1);
-    return Math.max(1.25, 1.75 / px);
+test("stjerner tegnes ikke utenfor radiusen", () => {
+  function smoothstep(edge0, edge1, x) {
+    const t = Math.min(1, Math.max(0, (x - edge0) / (edge1 - edge0)));
+    return t * t * (3 - 2 * t);
   }
-  assert.equal(radiusCss(2), 1.25);
-  assert.ok(radiusCss(2) * 2 >= 1.75);
-  assert.equal(radiusCss(1), 1.75);
-  assert.ok(Math.abs(radiusCss(1.25) * 1.25 - 1.75) < 1e-9);
-  assert.ok(radiusCss(1.5) * 1.5 >= 1.75);
+  function starMask(edgeDist, px) {
+    const rimReach = Math.max(1.55 * px, 2) + Math.max(1.15 * px, 1.75);
+    return smoothstep(rimReach, rimReach + px, edgeDist);
+  }
+  for (const px of [1, 1.5, 2]) {
+    assert.equal(starMask(-2, px), 0);
+    assert.equal(starMask(0, px), 0);
+    const rimReach = Math.max(1.55 * px, 2) + Math.max(1.15 * px, 1.75);
+    assert.equal(starMask(rimReach, px), 0);
+    assert.ok(starMask(rimReach + px, px) > 0.99);
+  }
   const card = readFileSync(new URL("./wim-weather-card.js", import.meta.url), "utf8");
-  assert.match(card, /float radiusCss = max\(1\.25, 1\.75 \/ px\)/);
+  const css = readFileSync(new URL("./wim-weather-card.css", import.meta.url), "utf8");
+  assert.match(card, /vec2 sg = p \* vec2\(26\.0, 20\.0\)/);
+  assert.match(card, /smoothstep\(0\.0, 0\.045, length\(sf\)\)/);
+  assert.match(card, /float rimReach = max\(1\.55 \* px, 2\.0\) \+ max\(1\.15 \* px, 1\.75\)/);
+  assert.match(card, /star \*= smoothstep\(rimReach, rimReach \+ px, edgeDist\)/);
+  assert.equal(card.includes("radiusCss"), false);
+  assert.equal(card.includes("starCss"), false);
+  assert.match(card, /r="0\.6"/);
+  assert.equal(card.includes('r="1.8"'), false);
+  assert.match(css, /\.wim-svg \{[^}]*clip-path:\s*inset\(0 round var\(--wim-card-radius, var\(--radius\)\)\);/s);
+  assert.match(css, /\.wim-scene canvas,\s*\.wim-svg \{[^}]*clip-path:\s*inset\(0 round var\(--wim-card-radius, var\(--radius\)\)\);/s);
+  assert.equal(/backdrop-filter\s*:\s*url\(/i.test(card + css), false);
 });
 
 test("skilletegnet har mellomrom på begge sider", () => {
@@ -891,12 +908,11 @@ test("snøflak og frost følger symbol, nedbør og temperatur", () => {
   assert.equal(card.includes("uv.x * 42.0"), false);
   assert.equal(card.includes("uv.x * 88.0"), false);
   assert.match(card, /uniform float uDpr/);
-  assert.match(card, /vec2 starCss = frag \/ px/);
-  assert.match(card, /float radiusCss = max\(1\.25, 1\.75 \/ px\)/);
-  assert.match(card, /smoothstep\(radiusCss \* 0\.45, radiusCss, distCss\)/);
-  assert.equal(card.includes("p * vec2(26.0, 20.0)"), false);
+  assert.match(card, /vec2 sg = p \* vec2\(26\.0, 20\.0\)/);
+  assert.match(card, /smoothstep\(0\.0, 0\.045, length\(sf\)\)/);
+  assert.equal(card.includes("radiusCss"), false);
   assert.match(card, /float width = max\(1\.15 \* px, 1\.75\)/);
-  assert.match(card, /r="1\.8"/);
+  assert.match(card, /r="0\.6"/);
   assert.match(card, /gate: gateLabel\(\)/);
   assert.match(card, /renderer: debug\.glRenderer/);
   assert.match(css, /\.wim-debug \{[^}]*max-width:\s*min\(18rem, 78%\)/s);

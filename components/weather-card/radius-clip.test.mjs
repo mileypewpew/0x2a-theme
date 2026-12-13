@@ -62,7 +62,7 @@ test("shader og css klipper scenen til brukt radius", () => {
   assert.match(card, /uRadius: \[radii\.tr \* scale, radii\.br \* scale, radii\.tl \* scale, radii\.bl \* scale\]/);
   assert.match(card, /getContext\("2d", \{ alpha: true \}\)/);
   assert.match(css, /\.wim-scene \{[^}]*overflow:\s*hidden;[^}]*clip-path:\s*inset\(0 round var\(--wim-card-radius, var\(--radius\)\)\);/s);
-  assert.match(css, /\.wim-scene canvas \{[^}]*clip-path:\s*inset\(0 round var\(--wim-card-radius, var\(--radius\)\)\);/s);
+  assert.match(css, /\.wim-scene canvas,\s*\.wim-svg \{[^}]*clip-path:\s*inset\(0 round var\(--wim-card-radius, var\(--radius\)\)\);/s);
   assert.match(css, /mask-composite:\s*exclude/);
   assert.match(css, /--wim-rim:\s*12px/);
   assert.match(gl, /"uRadius"/);

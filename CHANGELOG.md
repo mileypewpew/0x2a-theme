@@ -19,7 +19,7 @@ og prosjektet følger [semver](https://semver.org/lang/nb/).
 ### Fikset
 
 - Værkortet følger nettleserens skriftstørrelse. Fotlinjen bruker hele innholdsbredden, kan brytes før «·», og «Data fra MET Norway / Yr» holdes på én linje, også når rotskriften er 14 px. Skilletegnet har mellomrom på begge sider. `html` får ikke låst `font-size`.
-- Stjernene på natthimmelen måles i CSS-piksler, med radius 1,25 CSS-px og minst 1,75 enhetspiksler. Et mindre kort gjør dem ikke til subpiksler. SVG-reserven har større stjerner.
+- Stjernene er tilbake til uv-rutenettet. De klippes til kortets radius, på lerret og i SVG, og shaderen slipper dem ikke ut i glasskanten. Ingen stjerner ligger i kantlinjen eller utenfor buen.
 - Glasskanten ligger innenfor alfa-rampen og er minst 1,75 enhetspiksler bred, så den synes ved DPR 2 også når kortet er mindre.
 - `?debug=1` viser DPR, `innerWidth`, skriftstørrelse, om WebGL er på, renderer, canvas-størrelse og fps-gate.
 - Værkortets fragment kaller ikke lenger smoothstep med fallende kanter. I GLSL ES 1.00 er resultatet udefinert når den første kanten er større enn den andre. Hvert slikt kall er 1,0 minus smoothstep med stigende kanter, samme kurve.
