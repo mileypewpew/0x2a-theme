@@ -13,6 +13,7 @@ import {
   FROST_RIM_PX,
   domSurface,
   formatDebugOverlay,
+  metaItems,
   frostAmount,
   moonDiscMarkup,
   moonPlacement,
@@ -284,17 +285,21 @@ const FRAGMENT = `
     return g / len;
   }
 
-  // Skarp lyslinje, omtrent 1–2 CSS-px, helt ytterst på kanten.
+  // Lyslinje innenfor alfa-rampen. Bredden er minst 1,75 enhetspiksler,
+  // så den ikke forsvinner når ytterste piksel klippes eller DPR er 2.
   float glassRim(float dist, float px) {
-    float inner = 1.0 - smoothstep(0.2 * px, 1.35 * px, dist);
-    float outer = smoothstep(-0.15 * px, 0.22 * px, dist);
+    float width = max(1.15 * px, 1.75);
+    float center = max(1.55 * px, 2.0);
+    float inner = 1.0 - smoothstep(center, center + width, dist);
+    float outer = smoothstep(center - width, center, dist);
     return clamp(inner * outer, 0.0, 1.0);
   }
 
   // Svak mørk linje like innenfor lyslinjen. Smalt, ikke en ramme.
   float glassLip(float dist, float px) {
-    float up = smoothstep(1.45 * px, 2.35 * px, dist);
-    float down = 1.0 - smoothstep(2.55 * px, 3.7 * px, dist);
+    float start = max(2.8 * px, 3.6);
+    float up = smoothstep(start, start + 0.65 * px, dist);
+    float down = 1.0 - smoothstep(start + 0.85 * px, start + 2.0 * px, dist);
     return clamp(up * down, 0.0, 1.0);
   }
 
@@ -466,14 +471,20 @@ const FRAGMENT = `
       col += vec3(0.72, 0.76, 1.0) * halo * (1.0 - disc);
     }
 
-    vec2 sg = p * vec2(26.0, 20.0);
+    // CSS-piksler, ikke uv. Et mindre kort (14 px rot) skal ha like store stjerner.
+    // Radiusen er 1,25 CSS-px, og minst 1,75 enhetspiksler, så senteret treffer en piksel.
+    vec2 starCss = frag / px;
+    float cellCss = 14.0;
+    vec2 sg = starCss / cellCss;
     vec2 sid = floor(sg);
-    vec2 sf = fract(sg) - 0.5;
+    vec2 sf = (fract(sg) - 0.5) * cellCss;
     float sh = hash(sid);
-    float tw = motion > 0.5 ? 0.55 + 0.45 * sin(uTime * (1.2 + sh * 3.0) + sh * 30.0) : 0.85;
-    float star = (1.0 - smoothstep(0.0, 0.045, length(sf))) * step(0.84, sh) * tw;
+    float tw = motion > 0.5 ? 0.72 + 0.28 * sin(uTime * (1.2 + sh * 3.0) + sh * 30.0) : 1.0;
+    float radiusCss = max(1.25, 1.75 / px);
+    float distCss = length(sf);
+    float star = (1.0 - smoothstep(radiusCss * 0.45, radiusCss, distCss)) * step(0.84, sh) * tw;
     star *= nightBody * (1.0 - clouds);
-    col += vec3(0.95, 0.96, 1.0) * star;
+    col += vec3(0.98, 0.99, 1.0) * star;
 
     float rainW = 0.0;
     float snowW = 0.0;
@@ -573,18 +584,18 @@ const FRAGMENT = `
 
 const SCENE_SVG = `<svg class="wim-svg" viewBox="0 0 320 200" preserveAspectRatio="xMidYMid slice" focusable="false" aria-hidden="true">
   <g class="stars night-only">
-    <circle class="star" cx="22" cy="24" r="1.3"></circle>
-    <circle class="star" cx="46" cy="42" r="0.8"></circle>
-    <circle class="star" cx="68" cy="18" r="1.2"></circle>
-    <circle class="star" cx="96" cy="36" r="0.7"></circle>
-    <circle class="star" cx="124" cy="16" r="1.1"></circle>
-    <circle class="star" cx="150" cy="44" r="0.8"></circle>
-    <circle class="star" cx="178" cy="20" r="1.2"></circle>
-    <circle class="star" cx="206" cy="38" r="0.7"></circle>
-    <circle class="star" cx="232" cy="14" r="1.0"></circle>
-    <circle class="star" cx="280" cy="30" r="0.8"></circle>
-    <circle class="star" cx="36" cy="64" r="0.6"></circle>
-    <circle class="star" cx="164" cy="58" r="0.7"></circle>
+    <circle class="star" cx="22" cy="24" r="2.4"></circle>
+    <circle class="star" cx="46" cy="42" r="1.8"></circle>
+    <circle class="star" cx="68" cy="18" r="2.2"></circle>
+    <circle class="star" cx="96" cy="36" r="1.8"></circle>
+    <circle class="star" cx="124" cy="16" r="2.2"></circle>
+    <circle class="star" cx="150" cy="44" r="1.8"></circle>
+    <circle class="star" cx="178" cy="20" r="2.4"></circle>
+    <circle class="star" cx="206" cy="38" r="1.8"></circle>
+    <circle class="star" cx="232" cy="14" r="2.0"></circle>
+    <circle class="star" cx="280" cy="30" r="1.8"></circle>
+    <circle class="star" cx="36" cy="64" r="1.8"></circle>
+    <circle class="star" cx="164" cy="58" r="1.8"></circle>
   </g>
   <g class="sun day-only" transform="translate(250 52)">
     <circle class="sun-glow" r="36"></circle>
@@ -771,6 +782,7 @@ const debug = {
   downgraded: false,
   sun: false,
   precision: "",
+  glRenderer: "",
   aircraftCount: 0,
   aircraftStatus: "ok",
 };
@@ -850,6 +862,18 @@ function pushSample(list, value) {
 function markOnce(name) {
   if (performance.getEntriesByName(name).length > 0) return;
   performance.mark(name);
+}
+
+function rendererLabel(gl) {
+  try {
+    const ext = gl.getExtension("WEBGL_debug_renderer_info");
+    const value = ext
+      ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL)
+      : gl.getParameter(gl.RENDERER);
+    return String(value || "").replace(/\s+/g, " ").trim();
+  } catch {
+    return "";
+  }
 }
 
 function detectWebGL() {
@@ -1168,6 +1192,7 @@ function ensureRenderer() {
   if (typeof gpuGl.createQuery !== "function") gpuExt = null;
   debug.gpuTimer = Boolean(gpuExt);
   debug.precision = renderer.precision;
+  debug.glRenderer = rendererLabel(renderer.gl);
   debug.loseContext = () => renderer?.gl.getExtension("WEBGL_lose_context")?.loseContext();
   debug.rendererAlive = true;
   bindVisibility();
@@ -1284,6 +1309,25 @@ function syncDebug(rec) {
   if (!on) rec.link?.querySelector(":scope > .wim-debug")?.remove();
 }
 
+function webglLabel() {
+  if (webglOk === false) return "av";
+  if (webglOk === true || debug.rendererAlive) return "på";
+  return "–";
+}
+
+function gateLabel() {
+  if (fpsGate.locked) return "låst";
+  if (fpsGate.paused) return "pause";
+  return "åpen";
+}
+
+function canvasLabel(rec) {
+  const canvas = rec.canvas;
+  if (canvas && canvas.width > 0 && canvas.height > 0) return `${canvas.width}×${canvas.height}`;
+  if (debug.buffer[0] > 0 && debug.buffer[1] > 0) return `${debug.buffer[0]}×${debug.buffer[1]}`;
+  return "–";
+}
+
 function fallbackReason() {
   if (debug.downgraded === "context-lost" || debug.downgraded === "low-fps") return debug.downgraded;
   if (!motionAllowed()) return "reduced-motion";
@@ -1317,6 +1361,13 @@ function paintDebug() {
       reason: shader ? "" : fallbackReason(),
       fps: measuredFps(),
       precision: debug.precision,
+      dpr: window.devicePixelRatio || 1,
+      innerWidth: window.innerWidth,
+      root: getComputedStyle(document.documentElement).fontSize,
+      webgl: webglLabel(),
+      renderer: debug.glRenderer,
+      canvas: canvasLabel(rec),
+      gate: gateLabel(),
     });
     const aircraft = aircraftDebugLines({
       count: rec.aircraftCount || 0,
@@ -1499,13 +1550,20 @@ function syncMeta(rec) {
   const meta = rec.link.querySelector(".wim-meta");
   if (!meta) return;
   const surface = domSurface(rec.model);
-  const bits = [];
-  if (surface.texts[2]) bits.push(surface.texts[2]);
-  if (fromWimFm(rec.sourceUrl)) bits.push("Data fra MET Norway / Yr");
-  if (rec.aircraftStatus === "ok" && rec.aircraftCount > 0 && rec.aircraftAttribution) {
-    bits.push(`Flydata: ${rec.aircraftAttribution}`);
-  }
-  meta.textContent = bits.join(" · ");
+  const items = metaItems([
+    surface.texts[2],
+    fromWimFm(rec.sourceUrl) ? "Data fra MET Norway / Yr" : "",
+    rec.aircraftStatus === "ok" && rec.aircraftCount > 0 && rec.aircraftAttribution
+      ? `Flydata: ${rec.aircraftAttribution}`
+      : "",
+  ]);
+  meta.replaceChildren();
+  items.forEach((text, index) => {
+    const span = document.createElement("span");
+    span.className = index === 0 ? "wim-meta-part" : "wim-meta-credit";
+    span.textContent = index === 0 ? text : ` · ${text}`;
+    meta.append(span);
+  });
 }
 
 function applyAircraftUpdate(rec, update) {
