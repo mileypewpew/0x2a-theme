@@ -417,6 +417,14 @@ test("stjerneradius er 1,25 CSS-px og minst 1,75 enhetspiksler", () => {
   assert.match(card, /float radiusCss = max\(1\.25, 1\.75 \/ px\)/);
 });
 
+test("skilletegnet har mellomrom på begge sider", () => {
+  const card = readFileSync(new URL("./wim-weather-card.js", import.meta.url), "utf8");
+  const css = readFileSync(new URL("./wim-weather-card.css", import.meta.url), "utf8");
+  assert.match(card, /index === 0 \? text : ` · \$\{text\}`/);
+  assert.match(css, /\.wim-meta-credit \{[^}]*white-space:\s*pre;/s);
+  assert.equal(/\.wim-meta-credit \{[^}]*white-space:\s*nowrap;/s.test(css), false);
+});
+
 test("fotlinjen brytes før skilletegnet og holder kilden samlet", () => {
   assert.deepEqual(metaItems([]), []);
   assert.deepEqual(metaItems(["", null, undefined]), []);
@@ -436,7 +444,7 @@ test("fotlinjen brytes før skilletegnet og holder kilden samlet", () => {
   assert.match(css, /\.wim-copy \{[^}]*max-width:\s*78%/s);
   assert.match(css, /\.wim-meta \{[^}]*flex-wrap:\s*wrap;/s);
   assert.match(css, /\.wim-meta \{[^}]*width:\s*calc\(100% \/ 0\.78\)/s);
-  assert.match(css, /\.wim-meta-credit \{[^}]*white-space:\s*nowrap;/s);
+  assert.match(css, /\.wim-meta-credit \{[^}]*white-space:\s*pre;/s);
   assert.equal(/html\s*\{[^}]*font-size\s*:\s*\d+px/i.test(css), false);
   assert.equal(/html\s*\{[^}]*font-size\s*:\s*\d+px/i.test(readFileSync(new URL("./demo.css", import.meta.url), "utf8")), false);
 });

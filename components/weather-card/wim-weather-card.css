@@ -404,7 +404,8 @@ wim-weather-card[data-painted="1"][data-scene="webgl"] .wim-svg {
 }
 
 .wim-meta-credit {
-  white-space: nowrap;
+  /* nowrap kollapser mellomrommet foran · når leddet er et flex-element. */
+  white-space: pre;
 }
 
 .wim-place {
