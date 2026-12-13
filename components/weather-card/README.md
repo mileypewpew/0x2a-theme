@@ -46,6 +46,8 @@ components/weather-card/
   bench.js
   wim-weather-card.js     element, shader, SVG, delt renderer
   wim-weather-card.css
+  aircraft.js             passerende fly, polling og projeksjon
+  aircraft.test.mjs
   weather-data.js         ren mapping, uten DOM
   weather-data.test.mjs
   weather-place.js        stedvalg, avrunding og søk
@@ -69,6 +71,7 @@ components/weather-card/
   fixtures/geo-snow.json
   fixtures/geocode-1.0.json
   fixtures/unavailable.json
+  fixtures/aircraft.json
   gl-quad.js              rå WebGL1-kvad, uten Three.js
 ```
 
@@ -105,7 +108,13 @@ Ved feil svarer endepunktet 503 med `{"error":"unavailable"}`. Kortet viser da d
 
 `src` hentes med `GET` og `credentials: "omit"`, uten egne headere og uten egen vær-cache. Nettleseren kan følge `Cache-Control` på hver URL. Stedvalget endrer `lat` og `lon`, så to steder ikke deler adresse. Svaret lagres ikke i `localStorage` eller `sessionStorage`. Teksten «Data fra MET Norway / Yr» vises bare når vertsnavnet i `src` er `wim.fm`. Etter et værkall viser bunnen «Hentet HH:MM», klokken da kortet tok svaret i bruk, i nettleserens lokale sone. `updated` brukes ikke som den klokken. Er `updated` eldre enn 90 minutter, legges «varsel HH:MM» til, og kortet merkes utdatert. Uten `src` er teksten som før: «Oppdatert» eller «Sist oppdatert» fra attributtet. `updated="now"` på et attributt holdes ferskt.
 
-`?debug=1` på sideadressen, eller attributtet `data-debug` på elementet, tegner et lite lag oppå kortet. Av som standard, og da lages ikke laget. Det viser modus (`shader` eller `svg`), grunn (`no-webgl`, `reduced-motion`, `context-lost`, `low-fps`), målt fps, presisjon, `symbol_code`, `is_night`, `sun_elevation`, `wind.speed`, `wind.from`, `precipitation.amount`, `precipitation.interval_hours` og `precipitation.kind`. Ingenting fra `source` skrives dit.
+`?debug=1` på sideadressen, eller attributtet `data-debug` på elementet, tegner et lite lag oppå kortet. Av som standard, og da lages ikke laget. Det viser modus (`shader` eller `svg`), grunn (`no-webgl`, `reduced-motion`, `context-lost`, `low-fps`), målt fps, presisjon, `symbol_code`, `is_night`, `sun_elevation`, `wind.speed`, `wind.from`, `precipitation.amount`, `precipitation.interval_hours` og `precipitation.kind`. For fly viser det antall og hentestatus (`ok`, `stale`, `error`, `hidden`, `reduced-motion`). Ingenting fra `source` skrives dit, og heller ikke koordinater eller `center`.
+
+Passerende fly hentes fra samme vert som været. Kortet bytter `/weather` i `src` til `/aircraft`, med samme `?lat=&lon=` som `weatherQuery` når et sted er valgt, og uten parametere ellers. Kallet er `GET` med `credentials: "omit"`. Det polles hvert 30. sekund, bare når `document.visibilityState` er `visible`. Skjult fane stopper timeren og henter på nytt med en gang fanen blir synlig. `prefers-reduced-motion: reduce` tegner ingen fly og poller ikke, heller ikke om innstillingen endres mens kortet står oppe. `disconnectedCallback` stopper timeren.
+
+Svaret kan ha `aircraft`, `radius_km`, `attribution` og `stale`. Kategori `A7` tegnes som helikopter, alt annet som fly. Silhuettene er egne SVG-stier, uten bilder. Laget ligger over scenen og under teksten, både i WebGL og i SVG-reserven. Posisjonen bruker bearing og avstand fra sentrum av kortet. Nærmeste kant tilsvarer radiusen, med lik skala i begge retninger, så kursen på skjermen er den samme som `track_deg`. Mellom svarene flyttes flyet med `gs_kmh`. Etiketten er kallesignal og høyde, for eksempel «DEMO101 · 11 300 m». Om natten (`data-period="night"`) blinker rødt lys på venstre ving, grønt på høyre og et hvitt lys. Kondensstripe tegnes fra 8 000 m og opp. Terskelen er `CONTRAIL_ALT_M` i `aircraft.js`. Smale kort, under 480 px, tegner silhuetten i 0,68 og etiketten mindre. I tekstsonen tones flyet ned, så teksten blir liggende lesbar.
+
+Tom liste, `stale: true`, HTTP-feil, nettverksfeil og ugyldig JSON gir et tomt lag og ingen feilmelding. `attribution` vises diskret ved siden av «Data fra MET Norway / Yr» når det finnes fly. Ellers står den i feilsøkingslaget. Koordinater, `center` og `source.location` logges ikke og skrives ikke til DOM. `/api/aircraft` er ikke ferdig i WimBack. Inntil det svarer, ser kortet ut som før.
 
 Et kort kan stå ferdig i HTML, slik at det kan leses før skriptet kjører:
 
@@ -135,16 +144,17 @@ Gzip under er `gzip -9` (`gzip.compress` nivå 9). Målesiden bruker `Compressio
 
 | Fil | Rå | gzip -9 |
 | --- | ---: | ---: |
-| `wim-weather-card.js` | 57 729 byte | 16 565 byte (16,2 kB) |
-| `gl-quad.js` | 5 578 byte | 1 889 byte (1,8 kB) |
-| `weather-data.js` | 24 867 byte | 7 710 byte (7,5 kB) |
-| `weather-place.js` | 16 254 byte | 5 357 byte (5,2 kB) |
-| `fps-gate.js` | 3 211 byte | 1 343 byte (1,3 kB) |
-| `wim-weather-card.css` | 17 625 byte | 4 148 byte (4,1 kB) |
-| Kortkode til sammen (js + css, sum av gzip) | 125 264 byte | 37 012 byte (36,1 kB) |
-| Samme filer gzip-et som én blob | | 35 709 byte (34,9 kB) |
+| `wim-weather-card.js` | 64 858 byte | 18 420 byte (18,4 kB) |
+| `aircraft.js` | 14 996 byte | 4 926 byte (4,9 kB) |
+| `gl-quad.js` | 5 944 byte | 2 039 byte (2,0 kB) |
+| `weather-data.js` | 24 867 byte | 7 710 byte (7,7 kB) |
+| `weather-place.js` | 16 254 byte | 5 357 byte (5,4 kB) |
+| `fps-gate.js` | 3 913 byte | 1 607 byte (1,6 kB) |
+| `wim-weather-card.css` | 20 199 byte | 4 629 byte (4,6 kB) |
+| Kortkode til sammen (js + css, sum av gzip) | 151 031 byte | 44 688 byte (44,7 kB) |
+| Samme filer gzip-et som én blob | | 43 096 byte (43,1 kB) |
 
-Før rå WebGL var Three.js 189 462 byte gzip -9. Etter rå WebGL, før kontrakt 1.1, var kortkoden 16,5 kB summert. Med vind og nedbør er den 20,5 kB. Med månefase er den 24,3 kB. Med stedvelger er den 29,8 kB. Med snøflak og frostrand er den 31,4 kB. Med tydeligere tannhjul er den 32,2 kB. Med synlige flak, myk rim og hentetid er den 33,0 kB. Med glassfas er den 35,4 kB. Med snø v2 er den 36,1 kB. Three.js er fortsatt borte. Overflaten er støy og noen ellipser, ikke et bilde.
+Før rå WebGL var Three.js 189 462 byte gzip -9. Etter rå WebGL, før kontrakt 1.1, var kortkoden 16,5 kB summert. Med vind og nedbør er den 20,5 kB. Med månefase er den 24,3 kB. Med stedvelger er den 29,8 kB. Med snøflak og frostrand er den 31,4 kB. Med tydeligere tannhjul er den 32,2 kB. Med synlige flak, myk rim og hentetid er den 33,0 kB. Med glassfas er den 35,4 kB. Med snø v2 er den 36,1 kB. Med passerende fly er den 44,7 kB. Three.js er fortsatt borte. Overflaten er støy og noen ellipser, ikke et bilde.
 
 Kjørt headless i denne virtuelle maskinen, Chrome med SwiftShader. **Dette er ikke en vanlig laptop.** Render-strengen skrives ikke ut. Åpne `bench.html` på egen maskin for tall som gjelder den. Tabellen under er den eldre Three.js-kjøringen. `?freeze=2` holder shader-tiden stille, til sammenligning.
 
@@ -177,6 +187,7 @@ En side som bruker kortet, kopierer en versjonsmerket mappe. Ingenting hentes fr
 Runtime-filene ligger flatt i `components/weather-card/`. Ingen undermapper. Tillatte endelser er `.js`, `.css`, `.glsl`, `.json`, `.woff2`, `.txt` og `.md`, pluss `SHA256SUMS`. Det som kopieres er:
 
 ```
+aircraft.js
 fps-gate.js
 gl-quad.js
 weather-data.js
@@ -193,6 +204,7 @@ vendor/0x2a-theme@<hex>/
   0x2a.css
   0x2a.css.sha256
   components/weather-card/
+    aircraft.js
     fps-gate.js
     gl-quad.js
     weather-data.js
@@ -219,7 +231,8 @@ node scripts/weather-card-sums.mjs --check
 - `fixtures/now.json` har et fast tidsstempel. Etter henting vises «Hentet» pluss «varsel» når `updated` er eldre enn 90 minutter. `updated="now"` på et attributt holdes ferskt.
 - Temperatur fryser regn til sludd eller snø. Den gjør ikke et snøsymbol om til regn. Snøflak følger symbolet eller nedbør under null. Frost følger temperaturen, også når det er opphold.
 - Glassdråper på ruten er ikke med.
-- MET-attribusjon vises bare for vertsnavnet `wim.fm`.
+- MET-attribusjon vises bare for vertsnavnet `wim.fm`. Flykreditering vises bare når svaret har fly og et `attribution`-felt.
+- `/api/aircraft` finnes ikke før WimBack leverer det. Kortet spør likevel, og tegner ingen fly når kallet feiler.
 - Klokken er nettleserens sone, ikke en fast sone.
 - Uten `moon` er nattsigden den samme i shader og SVG, valgt med `skyDisc`. Med `moon` har begge fase, rotasjon og plassering. SVG-teksturen er ellipser, ikke shader-støyen. SVG-nedbør heller med vinden, men SVG-skyene driver ikke.
 - `pressure` brukes ikke. Fukt gir bare et svakt dis-slør over 90 %, og ikke når symbolet allerede er tåke.

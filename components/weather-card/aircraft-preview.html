@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="nb">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Værkort — passerende fly</title>
+    <link rel="stylesheet" href="../../dist/0x2a.css">
+    <link rel="stylesheet" href="wim-weather-card.css?v=20261213a">
+    <link rel="stylesheet" href="demo.css">
+    <style>
+      body { margin: 0; background: #101018; }
+      .stage {
+        width: min(720px, calc(100% - 24px));
+        margin: 16px auto;
+      }
+      .stage wim-weather-card a.card { min-height: 260px; }
+      @media (max-width: 480px) {
+        .stage { width: calc(100% - 12px); margin: 8px auto; }
+        .stage wim-weather-card a.card { min-height: 300px; }
+      }
+    </style>
+  </head>
+  <body>
+    <main class="stage">
+      <wim-weather-card id="fly" src="fixtures/moon-full.json">
+        <a class="card wim-card" href="https://example.org/vaer">
+          <div class="wim-copy">
+            <h3>Vær</h3>
+            <p class="wim-temp">−3,0 °C</p>
+            <p class="summary">Klart, natt</p>
+            <span class="url">example.org</span>
+            <p class="wim-meta">Oppdatert nå</p>
+          </div>
+        </a>
+      </wim-weather-card>
+    </main>
+    <script type="module" src="wim-weather-card.js?v=20261213a"></script>
+  </body>
+</html>

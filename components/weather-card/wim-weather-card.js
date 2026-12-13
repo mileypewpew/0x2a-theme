@@ -24,6 +24,19 @@ import {
   snowActive,
 } from "./weather-data.js";
 import {
+  aircraftDebugLines,
+  aircraftDebugSummary,
+  aircraftQuery,
+  craftInnerMarkup,
+  craftSignature,
+  createAircraftPoller,
+  mergeFixes,
+  positionAt,
+  projectKm,
+  SVG_NS,
+  trackRotation,
+} from "./aircraft.js";
+import {
   mountPlaceControls,
   readPlace,
   subscribePlace,
@@ -758,6 +771,8 @@ const debug = {
   downgraded: false,
   sun: false,
   precision: "",
+  aircraftCount: 0,
+  aircraftStatus: "ok",
 };
 globalThis.__wimWeatherDebug = debug;
 
@@ -1089,6 +1104,7 @@ function loop(now) {
 function onVisibility() {
   if (document.hidden) {
     stopLoop();
+    stopAircraftLoop();
     pauseFpsSampling(fpsGate);
     lastNow = 0;
     return;
@@ -1102,6 +1118,7 @@ function onVisibility() {
     }
   }
   kick();
+  kickAircraft();
 }
 
 function bindVisibility() {
@@ -1295,12 +1312,19 @@ function paintDebug() {
       rec.link.append(node);
     }
     const shader = rec.mode === "webgl";
-    node.textContent = formatDebugOverlay(rec.model, {
+    const lines = formatDebugOverlay(rec.model, {
       mode: rec.mode,
       reason: shader ? "" : fallbackReason(),
       fps: measuredFps(),
       precision: debug.precision,
     });
+    const aircraft = aircraftDebugLines({
+      count: rec.aircraftCount || 0,
+      status: rec.aircraftStatus || "",
+      attribution: rec.aircraftAttribution || "",
+      showAttribution: !(rec.aircraftStatus === "ok" && rec.aircraftCount > 0),
+    });
+    node.textContent = `${lines}\n${aircraft}`;
   }
 }
 
@@ -1341,8 +1365,194 @@ function fromWimFm(src) {
   }
 }
 
+let aircraftRaf = 0;
+
+function publishAircraftDebug() {
+  const summary = aircraftDebugSummary([...records.values()].map((item) => ({
+    status: item.aircraftStatus,
+    count: item.aircraftCount || 0,
+  })));
+  debug.aircraftCount = summary.aircraftCount;
+  debug.aircraftStatus = summary.aircraftStatus;
+}
+
+function clearAircraftLayer(rec) {
+  rec.crafts = [];
+  rec.aircraftCount = 0;
+  if (rec.craftNodes) {
+    for (const node of rec.craftNodes.values()) node.remove();
+    rec.craftNodes.clear();
+  } else {
+    rec.craftNodes = new Map();
+  }
+  rec.aircraftSvg?.remove();
+  rec.aircraftSvg = null;
+}
+
+function ensureAircraftLayer(link) {
+  let layer = link.querySelector(":scope > .wim-aircraft");
+  if (layer) return layer;
+  layer = document.createElementNS(SVG_NS, "svg");
+  layer.setAttribute("class", "wim-aircraft");
+  layer.setAttribute("aria-hidden", "true");
+  layer.setAttribute("focusable", "false");
+  const scene = link.querySelector(":scope > .wim-scene");
+  if (scene) scene.insertAdjacentElement("afterend", layer);
+  else link.prepend(layer);
+  return layer;
+}
+
+function fillCraft(node, craft) {
+  node.replaceChildren();
+  const doc = new DOMParser().parseFromString(
+    `<svg xmlns="${SVG_NS}">${craftInnerMarkup(craft)}</svg>`,
+    "image/svg+xml",
+  );
+  const root = doc.documentElement;
+  if (root.querySelector("parsererror")) return;
+  while (root.firstChild) node.append(root.firstChild);
+}
+
+function reconcileAircraft(rec, incoming, now) {
+  const merged = mergeFixes(rec.crafts || [], incoming, now);
+  if (merged.length === 0) {
+    clearAircraftLayer(rec);
+    return;
+  }
+  const svg = ensureAircraftLayer(rec.link);
+  rec.aircraftSvg = svg;
+  if (!rec.craftNodes) rec.craftNodes = new Map();
+  const keep = new Set();
+  for (const craft of merged) {
+    keep.add(craft.hex);
+    let node = rec.craftNodes.get(craft.hex);
+    const sig = craftSignature(craft);
+    if (!node?.isConnected) {
+      node = document.createElementNS(SVG_NS, "g");
+      node.setAttribute("class", "wim-craft");
+      fillCraft(node, craft);
+      node._sig = sig;
+      svg.append(node);
+      rec.craftNodes.set(craft.hex, node);
+    } else if (node._sig !== sig) {
+      fillCraft(node, craft);
+      node._sig = sig;
+    }
+    craft.node = node;
+  }
+  for (const [hex, node] of rec.craftNodes) {
+    if (keep.has(hex)) continue;
+    node.remove();
+    rec.craftNodes.delete(hex);
+  }
+  rec.crafts = merged;
+  rec.aircraftCount = merged.length;
+}
+
+function paintAircraft(rec, now) {
+  const crafts = rec.crafts;
+  if (!crafts?.length || !rec.link) return false;
+  const rect = rec.link.getBoundingClientRect();
+  if (rect.width < 8 || rect.height < 8) return true;
+  const svg = rec.aircraftSvg;
+  if (svg) svg.setAttribute("viewBox", `0 0 ${rect.width.toFixed(2)} ${rect.height.toFixed(2)}`);
+  const radius = rec.aircraftRadius > 0 ? rec.aircraftRadius : 30;
+  const scale = rect.width < 480 ? 0.68 : 1;
+  for (const craft of crafts) {
+    const geo = positionAt(craft, now);
+    const pos = projectKm(geo.east, geo.north, radius, rect.width, rect.height);
+    const node = craft.node;
+    if (!node) continue;
+    node.setAttribute("transform", `translate(${pos.x.toFixed(2)} ${pos.y.toFixed(2)})`);
+    const body = node.querySelector(".wim-craft-body");
+    body?.setAttribute("transform", `rotate(${trackRotation(craft.trackDeg).toFixed(2)}) scale(${scale})`);
+    const label = node.querySelector(".wim-craft-label");
+    if (label) label.setAttribute("transform", `translate(0 ${pos.y < 28 ? 18 : -16})`);
+  }
+  return true;
+}
+
+function aircraftLoop(now) {
+  aircraftRaf = 0;
+  if (!motionAllowed() || document.visibilityState !== "visible") return;
+  let live = false;
+  for (const rec of records.values()) {
+    if (paintAircraft(rec, now)) live = true;
+  }
+  if (live) aircraftRaf = requestAnimationFrame(aircraftLoop);
+}
+
+function kickAircraft() {
+  if (aircraftRaf) return;
+  if (!motionAllowed() || document.visibilityState !== "visible") return;
+  aircraftRaf = requestAnimationFrame(aircraftLoop);
+}
+
+function stopAircraftLoop() {
+  if (!aircraftRaf) return;
+  cancelAnimationFrame(aircraftRaf);
+  aircraftRaf = 0;
+}
+
+function syncMeta(rec) {
+  if (!rec.model || !rec.link) return;
+  const meta = rec.link.querySelector(".wim-meta");
+  if (!meta) return;
+  const surface = domSurface(rec.model);
+  const bits = [];
+  if (surface.texts[2]) bits.push(surface.texts[2]);
+  if (fromWimFm(rec.sourceUrl)) bits.push("Data fra MET Norway / Yr");
+  if (rec.aircraftStatus === "ok" && rec.aircraftCount > 0 && rec.aircraftAttribution) {
+    bits.push(`Flydata: ${rec.aircraftAttribution}`);
+  }
+  meta.textContent = bits.join(" · ");
+}
+
+function applyAircraftUpdate(rec, update) {
+  rec.aircraftStatus = update.status;
+  if (!update.keep) {
+    rec.aircraftAttribution = update.attribution || "";
+    if (update.radiusKm) rec.aircraftRadius = update.radiusKm;
+    if (update.status === "ok") reconcileAircraft(rec, update.aircraft || [], performance.now());
+    else clearAircraftLayer(rec);
+  }
+  publishAircraftDebug();
+  syncMeta(rec);
+  if (rec.debug) paintDebug();
+  if ((rec.aircraftCount || 0) > 0) kickAircraft();
+}
+
+function syncAircraftFeed(rec) {
+  const src = rec.el.getAttribute("src") || "";
+  if (!src) {
+    rec.aircraftPoller?.stop();
+    rec.aircraftPoller = null;
+    rec.aircraftUrl = "";
+    clearAircraftLayer(rec);
+    rec.aircraftStatus = motionAllowed() ? "ok" : "reduced-motion";
+    rec.aircraftAttribution = "";
+    publishAircraftDebug();
+    syncMeta(rec);
+    if (rec.debug) paintDebug();
+    return;
+  }
+  const url = aircraftQuery(src, readPlace(placeStorage()));
+  if (!rec.aircraftPoller) {
+    rec.aircraftPoller = createAircraftPoller({
+      onStatus(update) {
+        if (!rec.el.isConnected) return;
+        applyAircraftUpdate(rec, update);
+      },
+    });
+  }
+  if (rec.aircraftUrl !== url) {
+    rec.aircraftUrl = url;
+    rec.aircraftPoller.start(url)?.catch(() => {});
+  }
+}
+
 function applyDom(rec) {
-  const { link, model, sourceUrl } = rec;
+  const { link, model } = rec;
   const surface = domSurface(model);
   link.classList.add("wim-card");
   link.dataset.sky = skyDisc(surface.data.period);
@@ -1362,15 +1572,9 @@ function applyDom(rec) {
   const host = ensureNodes(link);
   const temp = host.querySelector(".wim-temp");
   const summary = host.querySelector(".summary");
-  const meta = host.querySelector(".wim-meta");
   if (temp) temp.textContent = surface.texts[0];
   if (summary) summary.textContent = surface.texts[1];
-  if (meta) {
-    const bits = [];
-    if (surface.texts[2]) bits.push(surface.texts[2]);
-    if (fromWimFm(sourceUrl)) bits.push("Data fra MET Norway / Yr");
-    meta.textContent = bits.join(" · ");
-  }
+  syncMeta(rec);
   const place = readPlace(placeStorage());
   let placeNode = host.querySelector(".wim-place");
   if (place?.name) {
@@ -1547,6 +1751,9 @@ class WimWeatherCard extends HTMLElement {
     rec.moonRo?.disconnect();
     rec.placeUi?.destroy();
     rec.unplace?.();
+    rec.aircraftPoller?.stop();
+    rec.aircraftPoller = null;
+    clearAircraftLayer(rec);
     if (rec.debug) debugCards -= 1;
     records.delete(this);
     if (![...records.values()].some((item) => item.mode === "webgl" || item.mode === "pending")) {
@@ -1556,6 +1763,9 @@ class WimWeatherCard extends HTMLElement {
       io?.disconnect();
       io = null;
       unbindVisibility();
+      stopAircraftLoop();
+      debug.aircraftCount = 0;
+      debug.aircraftStatus = "ok";
     }
     syncCounts();
   }
@@ -1581,6 +1791,7 @@ class WimWeatherCard extends HTMLElement {
     syncDebug(rec);
     syncPlaceUi(rec);
     rec.placeUi?.syncTheme();
+    syncAircraftFeed(rec);
     const attr = fieldsFromElement(this);
     const src = this.getAttribute("src");
     const place = readPlace(placeStorage());
