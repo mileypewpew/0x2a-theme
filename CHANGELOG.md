@@ -18,6 +18,10 @@ og prosjektet følger [semver](https://semver.org/lang/nb/).
 
 ### Fikset
 
+- Værkortet følger nettleserens skriftstørrelse. Fotlinjen bruker hele innholdsbredden, kan brytes før «·», og «Data fra MET Norway / Yr» holdes på én linje, også når rotskriften er 14 px. Skilletegnet har mellomrom på begge sider. `html` får ikke låst `font-size`.
+- Stjernene på natthimmelen måles i CSS-piksler, med radius 1,25 CSS-px og minst 1,75 enhetspiksler. Et mindre kort gjør dem ikke til subpiksler. SVG-reserven har større stjerner.
+- Glasskanten ligger innenfor alfa-rampen og er minst 1,75 enhetspiksler bred, så den synes ved DPR 2 også når kortet er mindre.
+- `?debug=1` viser DPR, `innerWidth`, skriftstørrelse, om WebGL er på, renderer, canvas-størrelse og fps-gate.
 - Værkortets fragment kaller ikke lenger smoothstep med fallende kanter. I GLSL ES 1.00 er resultatet udefinert når den første kanten er større enn den andre. Hvert slikt kall er 1,0 minus smoothstep med stigende kanter, samme kurve.
 - Glasskanten på værkortet ble en hvit stripe og et lyst slør på Windows, i både Chrome og Firefox (ANGLE/D3D11). Shaderen skrev rett alfa, så rgb kunne være større enn alfa i kanten og utenfor radius. Den skriver nå premultiplisert farge, og WebGL-konteksten er merket deretter. NaN og Inf klampes til 0. Ikke-heltalls DPR bruker bufferens faktiske pikselforhold.
 - Snøflak vises for snø- og sluddsymboler, også byger og suffiksene `_day`, `_night` og `_polartwilight`, og når det allerede faller nedbør under 0 °C. Byger beholder et eget flagg gjennom mappingen. Etter stedsbytte eller posisjon tegnes scenen på nytt med det nye været.

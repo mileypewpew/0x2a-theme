@@ -10,6 +10,7 @@ import {
   FROST_RIM_PX,
   describeFreshness,
   formatDebugOverlay,
+  metaItems,
   formatTempC,
   formatTime,
   frostAmount,
@@ -366,6 +367,86 @@ test("feilsøkingslag tar ikke med source", () => {
   assert.equal(night.condition, "Kraftig regn, natt");
   assert.equal(skyDisc(night.scene.period), "moon");
   assert.equal(formatDebugOverlay(night, { mode: "svg", reason: "low-fps", fps: null, precision: "" }).includes("location"), false);
+  const live = formatDebugOverlay(model, {
+    mode: "webgl",
+    reason: "",
+    fps: 60,
+    precision: "highp",
+    dpr: 2,
+    innerWidth: 1410,
+    root: "14px",
+    webgl: "på",
+    renderer: "llvmpipe",
+    canvas: "496×272",
+    gate: "åpen",
+  });
+  assert.match(live, /dpr 2\ninnerWidth 1410\nfont 14px\nwebgl på\nrenderer llvmpipe\ncanvas 496×272\nfps-gate åpen$/);
+  assert.equal(live.includes("location"), false);
+  assert.equal(live.includes("source"), false);
+  const long = formatDebugOverlay(model, {
+    mode: "svg",
+    reason: "no-webgl",
+    fps: null,
+    precision: "",
+    dpr: Number.NaN,
+    innerWidth: 851,
+    root: "16px",
+    webgl: "av",
+    renderer: "x".repeat(80),
+    canvas: "",
+    gate: "låst",
+  });
+  assert.match(long, /dpr –/);
+  assert.match(long, /innerWidth 851/);
+  assert.match(long, /webgl av/);
+  assert.match(long, /fps-gate låst/);
+  assert.ok(long.split("\n").find((line) => line.startsWith("renderer ")).length <= "renderer ".length + 72);
+});
+
+test("stjerneradius er 1,25 CSS-px og minst 1,75 enhetspiksler", () => {
+  function radiusCss(dpr) {
+    const px = Math.max(Number(dpr) || 1, 1);
+    return Math.max(1.25, 1.75 / px);
+  }
+  assert.equal(radiusCss(2), 1.25);
+  assert.ok(radiusCss(2) * 2 >= 1.75);
+  assert.equal(radiusCss(1), 1.75);
+  assert.ok(Math.abs(radiusCss(1.25) * 1.25 - 1.75) < 1e-9);
+  assert.ok(radiusCss(1.5) * 1.5 >= 1.75);
+  const card = readFileSync(new URL("./wim-weather-card.js", import.meta.url), "utf8");
+  assert.match(card, /float radiusCss = max\(1\.25, 1\.75 \/ px\)/);
+});
+
+test("skilletegnet har mellomrom på begge sider", () => {
+  const card = readFileSync(new URL("./wim-weather-card.js", import.meta.url), "utf8");
+  const css = readFileSync(new URL("./wim-weather-card.css", import.meta.url), "utf8");
+  assert.match(card, /index === 0 \? text : ` · \$\{text\}`/);
+  assert.match(css, /\.wim-meta-credit \{[^}]*white-space:\s*pre;/s);
+  assert.equal(/\.wim-meta-credit \{[^}]*white-space:\s*nowrap;/s.test(css), false);
+});
+
+test("fotlinjen brytes før skilletegnet og holder kilden samlet", () => {
+  assert.deepEqual(metaItems([]), []);
+  assert.deepEqual(metaItems(["", null, undefined]), []);
+  assert.deepEqual(
+    metaItems(["Hentet 21:38", "Data fra MET Norway / Yr"]),
+    ["Hentet 21:38", "Data fra MET Norway / Yr"],
+  );
+  assert.deepEqual(
+    metaItems(["Hentet 21:38 · varsel 20:10", "Data fra MET Norway / Yr", "Flydata: Eksempelkilde"]),
+    ["Hentet 21:38", "varsel 20:10", "Data fra MET Norway / Yr", "Flydata: Eksempelkilde"],
+  );
+  const card = readFileSync(new URL("./wim-weather-card.js", import.meta.url), "utf8");
+  const css = readFileSync(new URL("./wim-weather-card.css", import.meta.url), "utf8");
+  assert.match(card, /metaItems\(\[/);
+  assert.match(card, /wim-meta-credit/);
+  assert.match(card, /index === 0 \? text : ` · \$\{text\}`/);
+  assert.match(css, /\.wim-copy \{[^}]*max-width:\s*78%/s);
+  assert.match(css, /\.wim-meta \{[^}]*flex-wrap:\s*wrap;/s);
+  assert.match(css, /\.wim-meta \{[^}]*width:\s*calc\(100% \/ 0\.78\)/s);
+  assert.match(css, /\.wim-meta-credit \{[^}]*white-space:\s*pre;/s);
+  assert.equal(/html\s*\{[^}]*font-size\s*:\s*\d+px/i.test(css), false);
+  assert.equal(/html\s*\{[^}]*font-size\s*:\s*\d+px/i.test(readFileSync(new URL("./demo.css", import.meta.url), "utf8")), false);
 });
 
 const MOON = {
@@ -810,6 +891,15 @@ test("snøflak og frost følger symbol, nedbør og temperatur", () => {
   assert.equal(card.includes("uv.x * 42.0"), false);
   assert.equal(card.includes("uv.x * 88.0"), false);
   assert.match(card, /uniform float uDpr/);
+  assert.match(card, /vec2 starCss = frag \/ px/);
+  assert.match(card, /float radiusCss = max\(1\.25, 1\.75 \/ px\)/);
+  assert.match(card, /smoothstep\(radiusCss \* 0\.45, radiusCss, distCss\)/);
+  assert.equal(card.includes("p * vec2(26.0, 20.0)"), false);
+  assert.match(card, /float width = max\(1\.15 \* px, 1\.75\)/);
+  assert.match(card, /r="1\.8"/);
+  assert.match(card, /gate: gateLabel\(\)/);
+  assert.match(card, /renderer: debug\.glRenderer/);
+  assert.match(css, /\.wim-debug \{[^}]*max-width:\s*min\(18rem, 78%\)/s);
   assert.match(card, /function repaintNow/);
   assert.match(card, /receivedAt/);
   assert.equal(/shadertoy/i.test(card), false);

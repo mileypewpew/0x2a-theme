@@ -614,6 +614,34 @@ function debugNum(value) {
   return value == null ? "–" : String(value);
 }
 
+function debugMeasure(value) {
+  const n = Number(value);
+  if (!Number.isFinite(n)) return "–";
+  const rounded = Math.round(n * 100) / 100;
+  return String(rounded);
+}
+
+function debugText(value, max = 72) {
+  const text = String(value ?? "").replace(/\s+/g, " ").trim();
+  if (!text) return "–";
+  return text.length > max ? `${text.slice(0, max - 1)}…` : text;
+}
+
+/**
+ * Deler i fotlinjen. ` · ` er et bruddsted, ikke en del av frasen.
+ * Første del står alene. De neste får skilletegnet foran seg.
+ */
+export function metaItems(parts) {
+  const items = [];
+  for (const part of parts) {
+    if (!part) continue;
+    for (const piece of String(part).split(" · ")) {
+      if (piece) items.push(piece);
+    }
+  }
+  return items;
+}
+
 /** Tekst til feilsøkingslaget. Bare kjente felt, aldri `source`. */
 export function formatDebugOverlay(model, status = {}) {
   const facts = debugFacts(model);
@@ -639,6 +667,13 @@ export function formatDebugOverlay(model, status = {}) {
       `moon.elevation ${debugNum(facts.moon_elevation)}`,
     );
   }
+  if ("dpr" in status) lines.push(`dpr ${debugMeasure(status.dpr)}`);
+  if ("innerWidth" in status) lines.push(`innerWidth ${debugMeasure(status.innerWidth)}`);
+  if ("root" in status) lines.push(`font ${debugText(status.root, 16)}`);
+  if ("webgl" in status) lines.push(`webgl ${debugText(status.webgl, 8)}`);
+  if ("renderer" in status) lines.push(`renderer ${debugText(status.renderer)}`);
+  if ("canvas" in status) lines.push(`canvas ${debugText(status.canvas, 24)}`);
+  if ("gate" in status) lines.push(`fps-gate ${debugText(status.gate, 16)}`);
   return lines.join("\n");
 }
 

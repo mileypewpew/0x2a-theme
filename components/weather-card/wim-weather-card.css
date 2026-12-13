@@ -392,6 +392,22 @@ wim-weather-card[data-painted="1"][data-scene="webgl"] .wim-svg {
   line-height: 1.35;
 }
 
+.wim-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  /* Tekstkolonnen er 78 % så den ikke treffer ikonet. Fotlinjen
+     ligger under ikonet og får hele innholdsbredden. 0,78 må
+     følge max-width på .wim-copy. */
+  width: calc(100% / 0.78);
+  max-width: calc(100% / 0.78);
+}
+
+.wim-meta-credit {
+  /* nowrap kollapser mellomrommet foran · når leddet er et flex-element. */
+  white-space: pre;
+}
+
 .wim-place {
   color: var(--scene-muted);
 }
@@ -686,15 +702,15 @@ wim-weather-card:focus-within .wim-gear,
   z-index: 4;
   right: 8px;
   bottom: 8px;
-  max-width: 48%;
+  max-width: min(18rem, 78%);
   margin: 0;
   padding: 4px 6px;
   border-radius: 6px;
   background: rgb(10 12 20 / 0.78);
   color: #e8e9f3;
   font-family: ui-monospace, monospace;
-  font-size: 9px;
-  line-height: 1.22;
+  font-size: 10px;
+  line-height: 1.25;
   white-space: pre;
   pointer-events: none;
 }
