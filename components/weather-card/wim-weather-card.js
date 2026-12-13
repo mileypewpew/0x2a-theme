@@ -471,20 +471,18 @@ const FRAGMENT = `
       col += vec3(0.72, 0.76, 1.0) * halo * (1.0 - disc);
     }
 
-    // CSS-piksler, ikke uv. Et mindre kort (14 px rot) skal ha like store stjerner.
-    // Radiusen er 1,25 CSS-px, og minst 1,75 enhetspiksler, så senteret treffer en piksel.
-    vec2 starCss = frag / px;
-    float cellCss = 14.0;
-    vec2 sg = starCss / cellCss;
+    vec2 sg = p * vec2(26.0, 20.0);
     vec2 sid = floor(sg);
-    vec2 sf = (fract(sg) - 0.5) * cellCss;
+    vec2 sf = fract(sg) - 0.5;
     float sh = hash(sid);
     float tw = motion > 0.5 ? 0.72 + 0.28 * sin(uTime * (1.2 + sh * 3.0) + sh * 30.0) : 1.0;
-    float radiusCss = max(1.25, 1.75 / px);
-    float distCss = length(sf);
-    float star = (1.0 - smoothstep(radiusCss * 0.45, radiusCss, distCss)) * step(0.84, sh) * tw;
+    float star = (1.0 - smoothstep(0.0, 0.045, length(sf))) * step(0.84, sh) * tw;
     star *= nightBody * (1.0 - clouds);
-    col += vec3(0.98, 0.99, 1.0) * star;
+    // Fasen henter stjerner lenger inne og legger dem på kanten. De skal stoppe
+    // innenfor glasskanten. rimReach er ytterkanten av glassRim.
+    float rimReach = max(1.55 * px, 2.0) + max(1.15 * px, 1.75);
+    star *= smoothstep(rimReach, rimReach + px, edgeDist);
+    col += vec3(0.95, 0.96, 1.0) * star;
 
     float rainW = 0.0;
     float snowW = 0.0;
@@ -584,18 +582,18 @@ const FRAGMENT = `
 
 const SCENE_SVG = `<svg class="wim-svg" viewBox="0 0 320 200" preserveAspectRatio="xMidYMid slice" focusable="false" aria-hidden="true">
   <g class="stars night-only">
-    <circle class="star" cx="22" cy="24" r="2.4"></circle>
-    <circle class="star" cx="46" cy="42" r="1.8"></circle>
-    <circle class="star" cx="68" cy="18" r="2.2"></circle>
-    <circle class="star" cx="96" cy="36" r="1.8"></circle>
-    <circle class="star" cx="124" cy="16" r="2.2"></circle>
-    <circle class="star" cx="150" cy="44" r="1.8"></circle>
-    <circle class="star" cx="178" cy="20" r="2.4"></circle>
-    <circle class="star" cx="206" cy="38" r="1.8"></circle>
-    <circle class="star" cx="232" cy="14" r="2.0"></circle>
-    <circle class="star" cx="280" cy="30" r="1.8"></circle>
-    <circle class="star" cx="36" cy="64" r="1.8"></circle>
-    <circle class="star" cx="164" cy="58" r="1.8"></circle>
+    <circle class="star" cx="22" cy="24" r="1.3"></circle>
+    <circle class="star" cx="46" cy="42" r="0.8"></circle>
+    <circle class="star" cx="68" cy="18" r="1.2"></circle>
+    <circle class="star" cx="96" cy="36" r="0.7"></circle>
+    <circle class="star" cx="124" cy="16" r="1.1"></circle>
+    <circle class="star" cx="150" cy="44" r="0.8"></circle>
+    <circle class="star" cx="178" cy="20" r="1.2"></circle>
+    <circle class="star" cx="206" cy="38" r="0.7"></circle>
+    <circle class="star" cx="232" cy="14" r="1.0"></circle>
+    <circle class="star" cx="280" cy="30" r="0.8"></circle>
+    <circle class="star" cx="36" cy="64" r="0.6"></circle>
+    <circle class="star" cx="164" cy="58" r="0.7"></circle>
   </g>
   <g class="sun day-only" transform="translate(250 52)">
     <circle class="sun-glow" r="36"></circle>

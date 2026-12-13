@@ -244,6 +244,10 @@ wim-weather-card[data-painted="1"][data-scene="webgl"] .wim-glass {
 
 .wim-scene canvas {
   z-index: 1;
+}
+
+.wim-scene canvas,
+.wim-svg {
   border-radius: inherit;
   clip-path: inset(0 round var(--wim-card-radius, var(--radius)));
 }
