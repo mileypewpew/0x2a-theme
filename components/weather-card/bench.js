@@ -81,6 +81,7 @@ async function measure() {
   await wait(600);
   const debug = globalThis.__wimWeatherDebug;
   const files = await Promise.all([
+    fileSize("aircraft.js"),
     fileSize("wim-weather-card.js"),
     fileSize("gl-quad.js"),
     fileSize("weather-data.js"),

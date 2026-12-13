@@ -1,0 +1,36 @@
+{
+  "updated": "2026-12-13T12:00:00Z",
+  "center": { "lat": 0, "lon": 0 },
+  "radius_km": 30,
+  "source": "skjult-kilde",
+  "attribution": "Eksempelkilde",
+  "stale": false,
+  "aircraft": [
+    {
+      "hex": "f00011",
+      "callsign": "DEMO101",
+      "type": "X100",
+      "category": "A3",
+      "lat": 0.0418,
+      "lon": 0.1562,
+      "distance_km": 18,
+      "bearing_deg": 75,
+      "track_deg": 80,
+      "alt_m": 11300,
+      "gs_kmh": 840
+    },
+    {
+      "hex": "f00012",
+      "callsign": "ROTOR7",
+      "type": "X200",
+      "category": "A7",
+      "lat": -0.0721,
+      "lon": 0.103,
+      "distance_km": 14,
+      "bearing_deg": 125,
+      "track_deg": 210,
+      "alt_m": 280,
+      "gs_kmh": 140
+    }
+  ]
+}

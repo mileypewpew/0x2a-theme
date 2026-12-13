@@ -252,6 +252,109 @@ wim-weather-card[data-painted="1"][data-scene="webgl"] .wim-svg {
   display: none;
 }
 
+/* Fly over scenen, under teksten. Venstre del tones ut der teksten står. */
+.wim-aircraft {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  pointer-events: none;
+  border-radius: inherit;
+  -webkit-mask-image: linear-gradient(90deg, transparent 0, transparent 120px, #000 280px);
+  mask-image: linear-gradient(90deg, transparent 0, transparent 120px, #000 280px);
+  mask-mode: alpha;
+  mask-repeat: no-repeat;
+  mask-size: 100% 100%;
+}
+
+.wim-craft-body {
+  color: rgb(42 46 72 / 0.9);
+}
+
+.wim-card[data-period="night"] .wim-craft-body,
+.wim-card[data-period="twilight"] .wim-craft-body {
+  color: rgb(236 239 250 / 0.92);
+}
+
+.wim-craft-body path,
+.wim-craft-body ellipse {
+  fill: currentColor;
+}
+
+.wim-contrail {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7px;
+  stroke-linecap: round;
+}
+
+.wim-rotor {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: wim-rotor 2.2s linear infinite;
+}
+
+.wim-nav {
+  opacity: 0;
+}
+
+.wim-nav circle {
+  fill: currentColor;
+}
+
+.wim-nav .wim-nav-well {
+  fill: #14161f;
+}
+
+.wim-card[data-period="night"] .wim-nav-left,
+.wim-card[data-period="night"] .wim-nav-right,
+.wim-card[data-period="night"] .wim-nav-strobe {
+  opacity: 1;
+}
+
+.wim-card[data-period="night"] .wim-nav-left {
+  color: #ff3a3a;
+  animation: wim-nav-pulse 2.8s ease-in-out infinite;
+}
+
+.wim-card[data-period="night"] .wim-nav-right {
+  color: #2dff6a;
+  animation: wim-nav-pulse 2.8s ease-in-out infinite;
+  animation-delay: -1.4s;
+}
+
+.wim-card[data-period="night"] .wim-nav-strobe {
+  color: #fff;
+  animation: wim-strobe 2.6s linear infinite;
+}
+
+.wim-craft-label {
+  fill: var(--scene-text);
+  stroke: var(--scene-scrim);
+  stroke-width: 2.5px;
+  paint-order: stroke fill;
+  stroke-linejoin: round;
+  text-anchor: middle;
+  font-family: inherit;
+  font-size: 10px;
+  font-weight: 560;
+  opacity: 0.84;
+}
+
+@media (max-width: 479px) {
+  .wim-aircraft {
+    -webkit-mask-image: linear-gradient(90deg, transparent 0, transparent 22%, #000 68%);
+    mask-image: linear-gradient(90deg, transparent 0, transparent 22%, #000 68%);
+  }
+
+  .wim-craft-label {
+    font-size: 8px;
+    stroke-width: 2px;
+  }
+}
+
 .wim-copy {
   position: relative;
   z-index: 2;
@@ -436,6 +539,17 @@ wim-weather-card[data-painted="1"][data-scene="webgl"] .wim-svg {
   89% { opacity: 1; }
   91% { opacity: 0.25; }
   94% { opacity: 0.95; }
+}
+@keyframes wim-rotor {
+  to { transform: rotate(360deg); }
+}
+@keyframes wim-nav-pulse {
+  0%, 35% { opacity: 1; }
+  55%, 100% { opacity: 0.45; }
+}
+@keyframes wim-strobe {
+  0%, 40% { opacity: 1; }
+  48%, 100% { opacity: 0; }
 }
 
 .wim-gear {
@@ -658,7 +772,11 @@ wim-weather-card[data-static="1"] .wim-svg .bolt {
   .wim-svg .drop,
   .wim-svg .flake,
   .wim-svg .precip-snow,
-  .wim-svg .bolt {
+  .wim-svg .bolt,
+  .wim-rotor,
+  .wim-card[data-period="night"] .wim-nav-left,
+  .wim-card[data-period="night"] .wim-nav-right,
+  .wim-card[data-period="night"] .wim-nav-strobe {
     animation: none;
   }
 }
