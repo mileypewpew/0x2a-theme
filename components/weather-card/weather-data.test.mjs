@@ -606,8 +606,11 @@ test("månefase: belyst andel, side og jordskinn", () => {
   assert.equal(moonEarthshine(0.15) > 0.5, true);
   assert.equal(moonEarthshine(0.34), 0);
   assert.equal(moonEarthshine(1), 0);
-  assert.deepEqual(moonPlacement(90, 0), { x01: 0.84, yFromBottom: 0.1 });
-  assert.equal(moonPlacement(270, 35).x01, 0.55);
+  assert.deepEqual(moonPlacement(90, 0), { x01: 0.87, yFromBottom: 0.1 });
+  assert.equal(moonPlacement(270, 35).x01, 0.7);
+  assert.equal(moonPlacement(0, 35).x01, 0.76);
+  assert.ok(moonPlacement(270, 35).x01 >= 0.7);
+  assert.ok(moonPlacement(90, 40).x01 <= 0.87);
   assert.ok(Math.abs(moonPlacement(0, 35).yFromBottom - 0.48) < 1e-9);
   assert.equal(moonPlacement(180, 80).yFromBottom, 0.86);
   const area = (illumination) => {
@@ -735,6 +738,7 @@ test("svg og shader bruker samme skjermvinkel", () => {
   assert.match(html, /transform="rotate\(-30\.90\)"/);
   assert.equal(html.includes('transform="rotate(0.00)"'), false);
   assert.match(html, /class="moon-umbra"/);
+  assert.match(html, /class="moon-glow"/);
   const card = readFileSync(new URL("./wim-weather-card.js", import.meta.url), "utf8");
   assert.match(card, /group\.innerHTML = moonDiscMarkup\(metrics\.r, moon\)/);
   assert.match(card, /uMoonLimb: rec\.model\.moon \? rec\.model\.moon\.limb : -90/);
@@ -752,6 +756,20 @@ test("shaderen beholder sigden uten moon", () => {
   assert.match(src, /uHasMoon < 0\.5/);
   assert.match(src, /uMoonEl >= 0\.0/);
   assert.match(src, /M232 52 a18 18 0 1 0 36 0 a18 18 0 1 0 -36 0 M245\.5 48\.2 a14 14 0 1 0 28 0 a14 14 0 1 0 -28 0/);
+});
+
+test("månen ligger til høyre for scrimen, både i shader og SVG", () => {
+  const src = readFileSync(new URL("./wim-weather-card.js", import.meta.url), "utf8");
+  const css = readFileSync(new URL("./wim-weather-card.css", import.meta.url), "utf8");
+  assert.match(src, /float x01 = clamp\(0\.76 \+ sin\(azm\) \* 0\.12, 0\.70, 0\.87\)/);
+  assert.match(src, /float x01 = clamp\(0\.62 \+ sin\(az\) \* 0\.22, 0\.55, 0\.92\)/);
+  assert.match(src, /vec3 litCol = mix\(vec3\(0\.98, 0\.985, 1\.0\), vec3\(0\.58, 0\.64, 0\.80\), maria \* 0\.62\)/);
+  assert.match(src, /float halo = exp\(-max\(d - rad, 0\.0\) \* 9\.2\) \* att \* \(0\.09 \+ 0\.24 \* ill\)/);
+  assert.match(css, /transparent 68%/);
+  assert.match(css, /--moon-fill:\s*#f5f7ff/);
+  assert.match(css, /\.wim-svg \.moon-glow \{ fill: rgb\(245 247 255 \/ 0\.34\); \}/);
+  assert.equal(css.includes("transparent 86%"), false);
+  assert.equal(/backdrop-filter\s*:\s*url\(/i.test(css), false);
 });
 
 test("byger beholder shower gjennom mapping og temperatur", () => {

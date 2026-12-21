@@ -42,7 +42,7 @@ wim-weather-card:has(.wim-card[data-period="night"]) {
   --sun-core: #f7d56c;
   --sun-ray: #edc14a;
   --sun-glow: rgb(247 213 108 / 0.5);
-  --moon-fill: #eef0ff;
+  --moon-fill: #f5f7ff;
   --star: #f5f6ff;
   --cloud-fill: #fbfafe;
   --cloud-edge: rgb(72 68 130 / 0.28);
@@ -120,13 +120,22 @@ wim-weather-card:has(.wim-card[data-period="night"]) {
   z-index: 1;
   pointer-events: none;
   border-radius: inherit;
-  background: linear-gradient(
-    90deg,
-    var(--scene-scrim) 0%,
-    var(--scene-scrim) 34%,
-    color-mix(in srgb, var(--scene-scrim) 90%, transparent) 58%,
-    transparent 86%
-  );
+  /* Øvre del slipper tidligere, så månen til høyre ikke drukner.
+     Bunnlinjen går lenger ut, så fotlinjen beholder scrim. */
+  background:
+    linear-gradient(
+      to top,
+      color-mix(in srgb, var(--scene-scrim) 94%, transparent) 0%,
+      color-mix(in srgb, var(--scene-scrim) 82%, transparent) 20%,
+      transparent 44%
+    ),
+    linear-gradient(
+      90deg,
+      var(--scene-scrim) 0%,
+      var(--scene-scrim) 30%,
+      color-mix(in srgb, var(--scene-scrim) 88%, transparent) 42%,
+      transparent 68%
+    );
   /* Myk åpning i fasen, ikke et hardt hull. Teksten starter innenfor fasen. */
   -webkit-mask-image:
     linear-gradient(to bottom, transparent 0, #000 var(--wim-bevel), #000 calc(100% - var(--wim-bevel)), transparent 100%),
@@ -435,7 +444,7 @@ wim-weather-card[data-painted="1"][data-scene="webgl"] .wim-svg {
 }
 .wim-svg .moon-disc,
 .wim-svg .moon-base { fill: var(--moon-fill); }
-.wim-svg .moon-glow { fill: rgb(238 240 255 / 0.22); }
+.wim-svg .moon-glow { fill: rgb(245 247 255 / 0.34); }
 .wim-svg .moon-maria { fill: #9aa3c2; }
 .wim-svg .moon-crater { fill: none; stroke: #e4e8f4; }
 .wim-svg .moon-umbra { fill: #070910; opacity: 0.62; }
