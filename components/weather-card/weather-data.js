@@ -338,9 +338,12 @@ export function readMoon(value) {
   };
 }
 
-/** Samme brøk som solas asimut og høyde i shaderen. y er fra bunnen. */
+/**
+ * Månen ligger lenger til høyre enn sola, unna den tette tekstscrimen,
+ * og innenfor glasskanten. y er fra bunnen. Høyden følger sola.
+ */
 export function moonPlacement(azimuth, elevation) {
-  const x01 = Math.min(0.92, Math.max(0.55, 0.62 + Math.sin(azimuth * DEG) * 0.22));
+  const x01 = Math.min(0.87, Math.max(0.7, 0.76 + Math.sin(azimuth * DEG) * 0.12));
   const yLift = Math.min(70, Math.max(0, elevation)) / 70;
   return { x01, yFromBottom: 0.1 + yLift * 0.76 };
 }
@@ -450,7 +453,8 @@ export function moonDiscMarkup(radius, moon) {
   const earthFace = earth > 0.02
     ? `<g class="moon-earth-face" opacity="${(0.45 * earth).toFixed(2)}" transform="rotate(${tex})">${moonFace(radius, "moon-earth-maria")}</g>`
     : "";
-  return `<circle class="moon-base" r="${radius.toFixed(2)}"></circle><g transform="rotate(${tex})">${moonFace(radius, "moon-maria")}</g><g transform="rotate(${shade})">${umbra}${earthDisc}</g>${earthFace}`;
+  const glow = (radius * 1.34).toFixed(2);
+  return `<circle class="moon-glow" r="${glow}"></circle><circle class="moon-base" r="${radius.toFixed(2)}"></circle><g transform="rotate(${tex})">${moonFace(radius, "moon-maria")}</g><g transform="rotate(${shade})">${umbra}${earthDisc}</g>${earthFace}`;
 }
 
 /** Lett dis bare over 90 % og bare når symbolet ikke allerede er tåke. */

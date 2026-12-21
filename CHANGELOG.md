@@ -18,6 +18,7 @@ og prosjektet følger [semver](https://semver.org/lang/nb/).
 
 ### Fikset
 
+- Månen på værkortet ligger lenger til høyre og er litt lysere, med en moderat glød. Tekstscrimen slipper tidligere i øvre del av kortet, mens fotlinjen beholder scrim. Det gjelder shader, SVG-reserve og redusert bevegelse.
 - Værkortet følger nettleserens skriftstørrelse. Fotlinjen bruker hele innholdsbredden, kan brytes før «·», og «Data fra MET Norway / Yr» holdes på én linje, også når rotskriften er 14 px. Skilletegnet har mellomrom på begge sider. `html` får ikke låst `font-size`.
 - Stjernene er tilbake til uv-rutenettet. De klippes til kortets radius, på lerret og i SVG, og shaderen slipper dem ikke ut i glasskanten. Ingen stjerner ligger i kantlinjen eller utenfor buen.
 - Glasskanten ligger innenfor alfa-rampen og er minst 1,75 enhetspiksler bred, så den synes ved DPR 2 også når kortet er mindre.
